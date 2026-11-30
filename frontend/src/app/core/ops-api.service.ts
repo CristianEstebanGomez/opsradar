@@ -6,6 +6,8 @@ import {
   AnalyzeIncidentResponse,
   ChaosActionResponse,
   DemoTokenResponse,
+  ExplainLogsResponse,
+  ExplainSpanResponse,
   GraphqlIncidentItem,
   IncidentView,
   OtlpSpanIngestResponse,
@@ -148,6 +150,30 @@ export class OpsApiService {
 
   async verifyLogsSql(sql: string): Promise<SqlVerifyResponse> {
     return firstValueFrom(this.http.post<SqlVerifyResponse>('/api/v1/logs/sql/verify', { sql }));
+  }
+
+  async explainSpan(traceId: string, spanId: string): Promise<ExplainSpanResponse> {
+    return firstValueFrom(
+      this.http.post<ExplainSpanResponse>(
+        '/api/v1/traces/explain',
+        { traceId, spanId, byokModel: this.byokModel() },
+        { headers: this.authHeaders() },
+      ),
+    );
+  }
+
+  async explainLogs(
+    sql: string,
+    rowCount: number,
+    sampleRows: Array<Record<string, unknown>>,
+  ): Promise<ExplainLogsResponse> {
+    return firstValueFrom(
+      this.http.post<ExplainLogsResponse>(
+        '/api/v1/logs/explain',
+        { sql, rowCount, sampleRows, byokModel: this.byokModel() },
+        { headers: this.authHeaders() },
+      ),
+    );
   }
 
   async listSlos(): Promise<SloDefinitionView[]> {

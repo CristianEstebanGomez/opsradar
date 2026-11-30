@@ -16,6 +16,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.opsradar.client.OpsEngineClient;
 import io.opsradar.dto.EngineDtos.AnalyzeIncidentResponse;
 import io.opsradar.dto.EngineDtos.ChaosInjectResponse;
+import io.opsradar.dto.EngineDtos.ConfigPatchSuggestion;
+import io.opsradar.dto.EngineDtos.ExplainLogsResponse;
+import io.opsradar.dto.EngineDtos.ExplainSpanResponse;
 import io.opsradar.dto.EngineDtos.ServiceAnomalyMetric;
 import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
 import java.util.List;
@@ -75,6 +78,20 @@ class OpsRadarIntegrationTest {
         when(engineClient.verifyLogsSql(anyString())).thenReturn(
                 new SqlVerifyResponse(false, "External or system function 'read_text' is blocked.", null)
         );
+        when(engineClient.explainSpan(anyString(), anyString(), any(), any())).thenReturn(
+                new ExplainSpanResponse(
+                        "tr_err00d1", "tr_err00d1_sp1", "postgres-primary", 62.4,
+                        "deterministic_span_correlator", "Consumed 62.4% of trace time.",
+                        "SELECT * FROM structured_logs WHERE trace_id = 'tr_err00d1' LIMIT 25"
+                )
+        );
+        when(engineClient.explainLogs(anyString(), any(Integer.class), any(), any(), any())).thenReturn(
+                new ExplainLogsResponse(
+                        "deterministic_sql_summarizer",
+                        "Query scanned 2 rows; dominant service is `postgres-primary`.",
+                        "SELECT * FROM otel_spans WHERE service = 'postgres-primary' LIMIT 20"
+                )
+        );
         when(engineClient.analyzeIncident(anyLong(), anyString(), anyString(), anyString(), any(), any(), any(), any()))
                 .thenReturn(
                         new AnalyzeIncidentResponse(
@@ -86,6 +103,7 @@ class OpsRadarIntegrationTest {
                                 "Draft status update",
                                 "Priority investigation confirmed postgres-primary saturation.",
                                 "SELECT trace_id, service, duration_ms FROM otel_spans WHERE service = 'postgres-primary' LIMIT 20",
+                                new ConfigPatchSuggestion("PgBouncer Diff", "pgbouncer.ini", "+max_client_conn = 250"),
                                 List.of(new ServiceAnomalyMetric("postgres-primary", 48.0, 620.0, 9.2, 11.4)),
                                 List.of("tr_err00d1"), List.of("[postgres-primary] FATAL slots exhausted"),
                                 List.of("Increase PgBouncer pool"), "## Postmortem", 4.1
@@ -129,13 +147,32 @@ class OpsRadarIntegrationTest {
                         .content("{\"question\":\"Draft status update\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.confidence_pct").value(94))
+                .andExpect(jsonPath("$.config_patch.target_file").value("pgbouncer.ini"))
                 .andExpect(jsonPath("$.suggested_sql").isString());
+
+        mvc.perform(post("/api/v1/traces/explain")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"traceId\":\"tr_err00d1\",\"spanId\":\"tr_err00d1_sp1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.share_of_trace_pct").value(62.4));
+
+        mvc.perform(post("/api/v1/logs/explain")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sql\":\"SELECT * FROM otel_spans LIMIT 5\",\"rowCount\":2,\"sampleRows\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary").isString());
 
         mvc.perform(post("/api/v1/logs/sql/verify")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sql\":\"SELECT * FROM read_text('/etc/passwd')\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.allowed").value(false));
+
+        mvc.perform(post("/api/v1/chaos/inject")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenario\":\"unknown_bad_scenario\"}"))
+                .andExpect(status().isBadRequest());
 
         mvc.perform(patch("/api/v1/incidents/" + id + "/status")
                         .header("Authorization", "Bearer " + token)

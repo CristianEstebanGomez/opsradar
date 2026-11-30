@@ -104,6 +104,12 @@ public final class EngineDtos {
             @JsonProperty("error_rate_pct") double errorRatePct
     ) {}
 
+    public record ConfigPatchSuggestion(
+            String title,
+            @JsonProperty("target_file") String targetFile,
+            String diff
+    ) {}
+
     public record AnalyzeIncidentResponse(
             @JsonProperty("incident_id") long incidentId,
             @JsonProperty("root_cause_service") String rootCauseService,
@@ -115,12 +121,29 @@ public final class EngineDtos {
             String question,
             String answer,
             @JsonProperty("suggested_sql") String suggestedSql,
+            @JsonProperty("config_patch") ConfigPatchSuggestion configPatch,
             List<ServiceAnomalyMetric> anomalies,
             @JsonProperty("evidence_trace_ids") List<String> evidenceTraceIds,
             @JsonProperty("evidence_log_samples") List<String> evidenceLogSamples,
             @JsonProperty("recommended_mitigations") List<String> recommendedMitigations,
             @JsonProperty("postmortem_markdown") String postmortemMarkdown,
             @JsonProperty("analyze_ms") double analyzeMs
+    ) {}
+
+    public record ExplainSpanResponse(
+            @JsonProperty("trace_id") String traceId,
+            @JsonProperty("span_id") String spanId,
+            String service,
+            @JsonProperty("share_of_trace_pct") double shareOfTracePct,
+            String source,
+            String explanation,
+            @JsonProperty("suggested_sql") String suggestedSql
+    ) {}
+
+    public record ExplainLogsResponse(
+            String source,
+            String summary,
+            @JsonProperty("next_sql") String nextSql
     ) {}
 
     public record OtlpSpanIngestResponse(

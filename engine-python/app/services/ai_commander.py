@@ -8,7 +8,15 @@ import httpx
 import redis
 
 from app.config import Settings
-from app.models import AnalyzeIncidentRequest, AnalyzeIncidentResponse
+from app.models import (
+    AnalyzeIncidentRequest,
+    AnalyzeIncidentResponse,
+    ConfigPatchSuggestion,
+    ExplainLogsRequest,
+    ExplainLogsResponse,
+    ExplainSpanRequest,
+    ExplainSpanResponse,
+)
 from app.services.otel_mesh import OtelMeshService
 
 _OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -22,6 +30,20 @@ _RCA_PLAYBOOKS: dict[str, dict[str, object]] = {
             "Shed non-critical analytics reads on postgres-primary via feature flag `read_replica_offload=true`",
             "Reset circuit breakers on payment-worker after DB lock queue drains below 15 active queries",
         ],
+        "patch": {
+            "title": "PgBouncer + HikariCP Pool Headroom Diff",
+            "target_file": "infra/pgbouncer/pgbouncer.ini & application-prod.yml",
+            "diff": (
+                "--- a/infra/pgbouncer/pgbouncer.ini\n"
+                "+++ b/infra/pgbouncer/pgbouncer.ini\n"
+                "-max_client_conn = 100\n"
+                "+max_client_conn = 250\n"
+                "-default_pool_size = 25\n"
+                "+default_pool_size = 60\n"
+                "+idle_in_transaction_session_timeout = 10000\n"
+                "# spring.datasource.hikari.leak-detection-threshold: 8000"
+            ),
+        },
     },
     "redis-cache": {
         "chain": ["api-gateway", "auth-service", "redis-cache"],
@@ -31,6 +53,19 @@ _RCA_PLAYBOOKS: dict[str, dict[str, object]] = {
             "Enable short 15s local in-memory JWT verification LRU cache on auth-service pods",
             "Failover read traffic to Redis replica while primary fragmentation drops below 1.2",
         ],
+        "patch": {
+            "title": "Redis RDB Fork Elimination + Auth LRU Config Diff",
+            "target_file": "infra/redis/redis.conf & auth-service/config.yml",
+            "diff": (
+                "--- a/infra/redis/redis.conf\n"
+                "+++ b/infra/redis/redis.conf\n"
+                "-save 900 1\n"
+                "-save 300 10\n"
+                "+save \"\"\n"
+                "+maxmemory-policy allkeys-lru\n"
+                "# auth-service: jwt_revocation_local_ttl_sec: 15"
+            ),
+        },
     },
     "payment-worker": {
         "chain": ["api-gateway", "checkout-api", "payment-worker"],
@@ -40,6 +75,19 @@ _RCA_PLAYBOOKS: dict[str, dict[str, object]] = {
             "Route card authorizations to secondary acquirer PSP via dynamic weighted gateway config",
             "Enable graceful queued checkout mode for pending payment intents",
         ],
+        "patch": {
+            "title": "Resilience4j Retry Storm Clamp & Failover Route",
+            "target_file": "payment-worker/src/main/resources/application.yml",
+            "diff": (
+                "--- a/payment-worker/application.yml\n"
+                "+++ b/payment-worker/application.yml\n"
+                "-maxAttempts: 4\n"
+                "+maxAttempts: 1\n"
+                "-secondaryPspWeight: 0\n"
+                "+secondaryPspWeight: 85\n"
+                "+circuitBreaker.failureRateThreshold: 40"
+            ),
+        },
     },
     "checkout-api": {
         "chain": ["api-gateway", "checkout-api"],
@@ -49,6 +97,19 @@ _RCA_PLAYBOOKS: dict[str, dict[str, object]] = {
             "Raise CPU container limit temporarily from 500m -> 1200m to clear request backlog",
             "Inspect flamegraph hot regex loop in `validate-cart` before re-promoting build",
         ],
+        "patch": {
+            "title": "Kubernetes Deployment CPU Headroom & Rollback Spec",
+            "target_file": "deploy/k8s/checkout-api-deployment.yaml",
+            "diff": (
+                "--- a/deploy/k8s/checkout-api-deployment.yaml\n"
+                "+++ b/deploy/k8s/checkout-api-deployment.yaml\n"
+                "-image: opsradar/checkout-api:v2.14.3\n"
+                "+image: opsradar/checkout-api:v2.14.2\n"
+                "-cpu: \"500m\"\n"
+                "+cpu: \"1200m\"\n"
+                "+precompile_cart_regex: \"true\""
+            ),
+        },
     },
 }
 
@@ -148,6 +209,12 @@ class AiCommanderService:
                 source = "openrouter_byok" if is_byok else "openrouter_free"
                 confidence = 95
 
+        patch_raw: dict[str, str] = pb["patch"]  # type: ignore[assignment]
+        config_patch = ConfigPatchSuggestion(
+            title=patch_raw["title"],
+            target_file=patch_raw["target_file"],
+            diff=patch_raw["diff"],
+        )
         postmortem = self._build_postmortem_md(req, top_svc, causal_chain, summary, mitigations, trace_ids)
         return AnalyzeIncidentResponse(
             incident_id=req.incident_id,
@@ -160,6 +227,7 @@ class AiCommanderService:
             question=question_clean,
             answer=answer,
             suggested_sql=suggested_sql,
+            config_patch=config_patch,
             anomalies=anomalies[:5],
             evidence_trace_ids=trace_ids,
             evidence_log_samples=log_samples,
@@ -282,3 +350,117 @@ class AiCommanderService:
             f"### Summary\n{summary}\n\n"
             f"### Immediate Mitigation & Follow-Up Actions\n{steps}\n"
         )
+
+    async def explain_span(self, req: ExplainSpanRequest, client_ip: str = "local") -> ExplainSpanResponse:
+        trace_res = self.mesh.get_traces(trace_id=req.trace_id)
+        spans = trace_res.waterfall_spans
+        target = next((s for s in spans if s.span_id == req.span_id), spans[0] if spans else None)
+        if target is None:
+            return ExplainSpanResponse(
+                trace_id=req.trace_id,
+                span_id=req.span_id,
+                service="unknown",
+                share_of_trace_pct=0.0,
+                source="deterministic_span_correlator",
+                explanation="Trace window rotated out of memory buffer; re-run chaos or select a newer trace.",
+                suggested_sql="SELECT * FROM otel_spans ORDER BY duration_ms DESC LIMIT 20",
+            )
+        root_dur = max((s.duration_ms for s in spans), default=target.duration_ms)
+        share = round(min(100.0, (target.duration_ms / max(root_dur, 0.1)) * 100.0), 1)
+        pb = _RCA_PLAYBOOKS.get(target.service, _RCA_PLAYBOOKS["postgres-primary"])
+        first_mitigation = list(pb["mitigations"])[0]  # type: ignore[arg-type]
+        err_part = f" Error payload recorded: `{target.error_message}`." if target.error_message else ""
+        explanation = (
+            f"Span `{target.operation}` on `{target.service}` consumed {share}% of trace wall-clock time "
+            f"({target.duration_ms:.1f}ms of {root_dur:.1f}ms root span, HTTP {target.status_code})."
+            f"{err_part} Priority action: {first_mitigation}"
+        )
+        source = "deterministic_span_correlator"
+        key = (req.byok_api_key or "").strip() or self.settings.openrouter_api_key.strip()
+        is_byok = bool((req.byok_api_key or "").strip())
+        model = (req.byok_model or "").strip() if is_byok else self.settings.openrouter_model
+        if key and (is_byok or (self._allow_server_model(model) and self._consume_demo_quota(client_ip))):
+            prompt = (
+                f"Span: {target.service} {target.operation} dur={target.duration_ms}ms "
+                f"({share}% of root {root_dur}ms) code={target.status_code} err={target.error_message}. "
+                "Give a 2-sentence SRE diagnosis and fix."
+            )
+            llm = await self._call_llm_short(key, model, prompt)
+            if llm:
+                explanation = llm
+                source = "openrouter_byok" if is_byok else "openrouter_free"
+        return ExplainSpanResponse(
+            trace_id=req.trace_id,
+            span_id=target.span_id,
+            service=target.service,
+            share_of_trace_pct=share,
+            source=source,
+            explanation=explanation,
+            suggested_sql=(
+                f"SELECT timestamp, service, status_code, latency_ms, message "
+                f"FROM structured_logs WHERE trace_id = '{req.trace_id}' LIMIT 25"
+            ),
+        )
+
+    async def explain_logs(self, req: ExplainLogsRequest, client_ip: str = "local") -> ExplainLogsResponse:
+        rows = req.sample_rows[:10]
+        services: dict[str, int] = {}
+        max_ms = 0.0
+        max_svc = "unknown"
+        for r in rows:
+            svc = str(r.get("service") or r.get("root_service") or "cluster")
+            services[svc] = services.get(svc, 0) + 1
+            for k in ("duration_ms", "latency_ms", "max_ms", "avg_ms"):
+                val = r.get(k)
+                if isinstance(val, (int, float)) and float(val) > max_ms:
+                    max_ms = float(val)
+                    max_svc = svc
+        top_svc = max(services, key=lambda k: services[k]) if services else max_svc
+        lat_note = f" Peak observed latency is {max_ms:.1f}ms on `{max_svc}`." if max_ms > 0 else ""
+        summary = (
+            f"Query scanned {req.row_count} returned row(s); dominant service in result slice is `{top_svc}` "
+            f"({services.get(top_svc, req.row_count)} sample rows).{lat_note}"
+        )
+        source = "deterministic_sql_summarizer"
+        key = (req.byok_api_key or "").strip() or self.settings.openrouter_api_key.strip()
+        is_byok = bool((req.byok_api_key or "").strip())
+        model = (req.byok_model or "").strip() if is_byok else self.settings.openrouter_model
+        if key and (is_byok or (self._allow_server_model(model) and self._consume_demo_quota(client_ip))):
+            prompt = (
+                f"SQL: {req.sql}. Rows returned: {req.row_count}. Sample: {json.dumps(rows[:4])}. "
+                "Give a 2-sentence operational SRE takeaway."
+            )
+            llm = await self._call_llm_short(key, model, prompt)
+            if llm:
+                summary = llm
+                source = "openrouter_byok" if is_byok else "openrouter_free"
+        next_sql = (
+            f"SELECT trace_id, service, operation, duration_ms, status_code, error_message "
+            f"FROM otel_spans WHERE service = '{top_svc}' ORDER BY duration_ms DESC LIMIT 20"
+            if top_svc != "cluster"
+            else "SELECT service, COUNT(*) AS errs FROM structured_logs WHERE level = 'ERROR' GROUP BY service"
+        )
+        return ExplainLogsResponse(source=source, summary=summary, next_sql=next_sql)
+
+    async def _call_llm_short(self, api_key: str, model: str, prompt: str) -> str | None:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    _OPENROUTER_URL,
+                    headers={"Authorization": f"Bearer {api_key}", "HTTP-Referer": "https://opsradar.local"},
+                    json={
+                        "model": model or "openrouter/free",
+                        "messages": [
+                            {"role": "system", "content": "You are a concise Principal SRE Incident Commander."},
+                            {"role": "user", "content": prompt},
+                        ],
+                        "max_tokens": 150,
+                        "temperature": 0.1,
+                    },
+                )
+                if resp.status_code == 200:
+                    txt = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                    return txt or None
+        except Exception:
+            return None
+        return None

@@ -4,6 +4,8 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.opsradar.config.AppProperties;
 import io.opsradar.dto.EngineDtos.AnalyzeIncidentResponse;
 import io.opsradar.dto.EngineDtos.ChaosInjectResponse;
+import io.opsradar.dto.EngineDtos.ExplainLogsResponse;
+import io.opsradar.dto.EngineDtos.ExplainSpanResponse;
 import io.opsradar.dto.EngineDtos.OtlpSpanIngestResponse;
 import io.opsradar.dto.EngineDtos.SqlLogQueryResponse;
 import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
@@ -122,6 +124,48 @@ public class OpsEngineClient {
             spec = spec.header("X-OpenRouter-Key", byokKey);
         }
         return spec.retrieve().body(AnalyzeIncidentResponse.class);
+    }
+
+    @CircuitBreaker(name = "opsEngine")
+    public ExplainSpanResponse explainSpan(
+            String traceId,
+            String spanId,
+            String byokKey,
+            String byokModel
+    ) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("trace_id", traceId);
+        body.put("span_id", spanId);
+        if (byokModel != null && !byokModel.isBlank()) {
+            body.put("byok_model", byokModel);
+        }
+        var spec = restClient.post().uri("/traces/explain").contentType(MediaType.APPLICATION_JSON).body(body);
+        if (byokKey != null && !byokKey.isBlank()) {
+            spec = spec.header("X-OpenRouter-Key", byokKey);
+        }
+        return spec.retrieve().body(ExplainSpanResponse.class);
+    }
+
+    @CircuitBreaker(name = "opsEngine")
+    public ExplainLogsResponse explainLogs(
+            String sql,
+            int rowCount,
+            List<Map<String, Object>> sampleRows,
+            String byokKey,
+            String byokModel
+    ) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("sql", sql);
+        body.put("row_count", rowCount);
+        body.put("sample_rows", sampleRows == null ? List.of() : sampleRows);
+        if (byokModel != null && !byokModel.isBlank()) {
+            body.put("byok_model", byokModel);
+        }
+        var spec = restClient.post().uri("/logs/explain").contentType(MediaType.APPLICATION_JSON).body(body);
+        if (byokKey != null && !byokKey.isBlank()) {
+            spec = spec.header("X-OpenRouter-Key", byokKey);
+        }
+        return spec.retrieve().body(ExplainLogsResponse.class);
     }
 
     @CircuitBreaker(name = "opsEngine")

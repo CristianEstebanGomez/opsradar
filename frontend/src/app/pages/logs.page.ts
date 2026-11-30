@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { OpsApiService } from '../core/ops-api.service';
-import { SqlLogQueryResponse, SqlVerifyResponse } from '../core/models';
+import { ExplainLogsResponse, SqlLogQueryResponse, SqlVerifyResponse } from '../core/models';
 
 @Component({
   selector: 'app-logs-page',
@@ -80,7 +80,14 @@ import { SqlLogQueryResponse, SqlVerifyResponse } from '../core/models';
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            @if (result()) {
+            @if (result(); as res) {
+              <button
+                type="button"
+                (click)="summarizeWithAi(res)"
+                class="px-3 py-1.5 rounded text-xs font-semibold border border-[#18191b] bg-[#f8f8f6] hover:bg-[#e4e4e0] text-[#18191b] cursor-pointer"
+              >
+                Summarize Result with AI
+              </button>
               <button
                 type="button"
                 (click)="exportResultCsv()"
@@ -109,6 +116,22 @@ import { SqlLogQueryResponse, SqlVerifyResponse } from '../core/models';
             "
           >
             <strong>AST Sandbox Verifier ({{ gr.allowed ? 'ALLOWED' : 'BLOCKED SAFELY' }}):</strong> {{ gr.reason }}
+          </div>
+        }
+
+        @if (aiSummary(); as ai) {
+          <div class="bg-[#18191b] text-[#eeeeec] rounded p-3.5 text-xs space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px]">
+              <strong class="text-[#ffffff]">AI SQL Result Takeaway ({{ ai.source }})</strong>
+              <button
+                type="button"
+                (click)="runNextSql(ai.next_sql)"
+                class="px-2.5 py-1 rounded bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] cursor-pointer"
+              >
+                Run Suggested Drill-Down SQL &rarr;
+              </button>
+            </div>
+            <p class="leading-relaxed text-[#f8f8f6]">{{ ai.summary }}</p>
           </div>
         }
 
@@ -158,6 +181,7 @@ export class LogsPageComponent implements OnInit {
     "SELECT trace_id, service, operation, duration_ms, status_code, error_message FROM otel_spans WHERE status = 'ERROR' ORDER BY duration_ms DESC LIMIT 20";
   readonly result = signal<SqlLogQueryResponse | null>(null);
   readonly guardReport = signal<SqlVerifyResponse | null>(null);
+  readonly aiSummary = signal<ExplainLogsResponse | null>(null);
   readonly errorBanner = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -197,6 +221,7 @@ export class LogsPageComponent implements OnInit {
   async executeSql(): Promise<void> {
     this.errorBanner.set(null);
     this.guardReport.set(null);
+    this.aiSummary.set(null);
     try {
       const res = await this.api.queryLogsSql(this.sqlInput);
       this.result.set(res);
@@ -206,6 +231,21 @@ export class LogsPageComponent implements OnInit {
           JSON.stringify((err as { error?: unknown })?.error ?? 'Disallowed SQL'),
       );
     }
+  }
+
+  async summarizeWithAi(res: SqlLogQueryResponse): Promise<void> {
+    this.errorBanner.set(null);
+    try {
+      const exp = await this.api.explainLogs(res.validated_sql, res.row_count, res.rows.slice(0, 8));
+      this.aiSummary.set(exp);
+    } catch {
+      this.errorBanner.set('Could not summarize SQL output with AI.');
+    }
+  }
+
+  async runNextSql(sql: string): Promise<void> {
+    this.sqlInput = sql;
+    await this.executeSql();
   }
 
   exportResultCsv(): void {

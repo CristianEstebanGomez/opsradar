@@ -11,6 +11,10 @@ from app.models import (
     AnalyzeIncidentResponse,
     ChaosInjectRequest,
     ChaosInjectResponse,
+    ExplainLogsRequest,
+    ExplainLogsResponse,
+    ExplainSpanRequest,
+    ExplainSpanResponse,
     IncidentExportItem,
     OtlpSpanIngestRequest,
     OtlpSpanIngestResponse,
@@ -113,6 +117,30 @@ async def analyze_incident(
         req.byok_api_key = x_openrouter_key
     ip = request.client.host if request.client else "local"
     return await get_commander().analyze_incident(req, client_ip=ip)
+
+
+@app.post("/traces/explain", response_model=ExplainSpanResponse)
+async def explain_span(
+    req: ExplainSpanRequest,
+    request: Request,
+    x_openrouter_key: str | None = Header(default=None),
+) -> ExplainSpanResponse:
+    if x_openrouter_key and not req.byok_api_key:
+        req.byok_api_key = x_openrouter_key
+    ip = request.client.host if request.client else "local"
+    return await get_commander().explain_span(req, client_ip=ip)
+
+
+@app.post("/logs/explain", response_model=ExplainLogsResponse)
+async def explain_logs(
+    req: ExplainLogsRequest,
+    request: Request,
+    x_openrouter_key: str | None = Header(default=None),
+) -> ExplainLogsResponse:
+    if x_openrouter_key and not req.byok_api_key:
+        req.byok_api_key = x_openrouter_key
+    ip = request.client.host if request.client else "local"
+    return await get_commander().explain_logs(req, client_ip=ip)
 
 
 @app.post("/ingest/span", response_model=OtlpSpanIngestResponse)

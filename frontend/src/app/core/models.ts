@@ -113,6 +113,12 @@ export interface ServiceAnomalyMetric {
   error_rate_pct: number;
 }
 
+export interface ConfigPatchSuggestion {
+  title: string;
+  target_file: string;
+  diff: string;
+}
+
 export interface AnalyzeIncidentResponse {
   incident_id: number;
   root_cause_service: string;
@@ -124,12 +130,29 @@ export interface AnalyzeIncidentResponse {
   question: string | null;
   answer: string;
   suggested_sql: string;
+  config_patch: ConfigPatchSuggestion;
   anomalies: ServiceAnomalyMetric[];
   evidence_trace_ids: string[];
   evidence_log_samples: string[];
   recommended_mitigations: string[];
   postmortem_markdown: string;
   analyze_ms: number;
+}
+
+export interface ExplainSpanResponse {
+  trace_id: string;
+  span_id: string;
+  service: string;
+  share_of_trace_pct: number;
+  source: string;
+  explanation: string;
+  suggested_sql: string;
+}
+
+export interface ExplainLogsResponse {
+  source: string;
+  summary: string;
+  next_sql: string;
 }
 
 export interface SloDefinitionView {

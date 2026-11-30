@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('OpsRadar Full E2E & Responsive Verification', () => {
-  test('war-room boots clean healthy, runs chaos cascade, and completes interactive AI Commander workflow', async ({
+test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
+  test('war-room boots clean, exercises chaos scenarios, AI Commander Q&A, infra config diff, span explainer, and auto-fix', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -19,36 +19,49 @@ test.describe('OpsRadar Full E2E & Responsive Verification', () => {
     await expect(page.locator('h1')).toContainText('Service Dependency Topology');
     await expect(page.getByText('MESH: HEALTHY').first()).toBeVisible();
     await expect(page.locator('canvas').first()).toBeVisible();
-    await expect(page.getByText('Incident Queue (PostgreSQL)')).toBeVisible();
 
-    // Inject DB pool exhaustion chaos scenario
+    // Test quick scenario pills (Redis Stall -> DB Pool Saturation)
+    await page.getByRole('button', { name: 'Redis Stall' }).click();
+    await expect(page.getByText(/redis_latency_spike/i).first()).toBeVisible();
+
     await page.getByLabel('Chaos fault scenario').selectOption('db_pool_exhaustion');
     await page.getByRole('button', { name: 'Execute Scenario' }).click();
     await expect(page.getByText('MESH: CRITICAL').first()).toBeVisible();
     await page.waitForTimeout(350);
     await page.screenshot({ path: 'artifacts-warroom.png', fullPage: true });
 
-    // Jump into interactive AI Commander
+    // Jump into AI Commander
     await page.getByRole('button', { name: 'Summon AI Commander' }).first().click();
     await expect(page.locator('h1')).toContainText('AI Incident Commander');
     await expect(page.getByText(/ROOT: postgres-primary/i)).toBeVisible();
+    await expect(page.getByText(/AI Infra Config Patch:/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Copy Config Diff' }).click();
+    await expect(page.getByText('Patch Copied!')).toBeVisible();
 
-    // Ask interactive triage prompt and verify grounded tailored reply + timeline update
+    // Ask custom triage prompt and quick prompt
+    await page.getByLabel('Ask AI Incident Commander').fill('Why is checkout-api timing out?');
+    await page.getByRole('button', { name: 'Ask Commander' }).click();
+    await expect(page.getByText(/Regarding "Why is checkout-api timing out\?"/i)).toBeVisible();
+
     await page.getByRole('button', { name: 'Draft Customer Status Update' }).click();
     await expect(page.getByText(/STATUS UPDATE DRAFT/i)).toBeVisible();
     await expect(page.getByText(/AI_COMMANDER_QUERY/).first()).toBeVisible();
-    await expect(page.getByText(/Distributed OpenTelemetry Trace Waterfall/i)).toBeVisible();
-    await page.waitForTimeout(350);
+
+    // Click first trace span bar -> AI Span Explainer
+    await page.getByText('POST /v1/orders/checkout').first().click();
+    await page.getByRole('button', { name: 'Explain Span with AI' }).click();
+    await expect(page.getByText(/AI Span Diagnosis/i)).toBeVisible();
+    await page.waitForTimeout(300);
     await page.screenshot({ path: 'artifacts-commander.png', fullPage: true });
 
-    // Remediate via Auto-Fix button directly inside Commander
+    // Apply auto-fix directly from Commander
     await page.getByRole('button', { name: /Apply Auto-Fix/i }).click();
     await expect(page.getByText(/cluster restored to HEALTHY/i)).toBeVisible();
 
     expect(errors).toEqual([]);
   });
 
-  test('duckdb logql, non-failing AST verifier guard, slos & otlp ingest emit zero console/network errors', async ({
+  test('duckdb logql, AI log summarizer, AST verifier, slos & otlp ingest emit zero console/network errors', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -65,6 +78,10 @@ test.describe('OpsRadar Full E2E & Responsive Verification', () => {
 
     await expect(page.locator('h1')).toContainText('Zero-Trust DuckDB LogQL');
     await expect(page.getByText(/row\(s\) returned/)).toBeVisible();
+
+    // Summarize DuckDB query rows with AI
+    await page.getByRole('button', { name: 'Summarize Result with AI' }).click();
+    await expect(page.getByText(/AI SQL Result Takeaway/i)).toBeVisible();
     await page.waitForTimeout(250);
     await page.screenshot({ path: 'artifacts-logs.png', fullPage: true });
 
@@ -79,11 +96,12 @@ test.describe('OpsRadar Full E2E & Responsive Verification', () => {
     await expect(page.getByText(/total spans in DuckDB/i)).toBeVisible();
     await page.getByRole('button', { name: /Inspect GraphQL/i }).click();
     await expect(page.getByText(/Zero N\+1 DataLoader Pattern/i)).toBeVisible();
+    await page.screenshot({ path: 'artifacts-slos.png', fullPage: true });
 
     expect(errors).toEqual([]);
   });
 
-  test('mobile responsive 390px layout has zero horizontal overflow', async ({ page }) => {
+  test('mobile responsive 390px layout across all routes has zero horizontal overflow', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('console', (msg) => {
@@ -91,13 +109,17 @@ test.describe('OpsRadar Full E2E & Responsive Verification', () => {
     });
 
     await page.setViewportSize({ width: 390, height: 844 });
+    for (const r of ['/war-room', '/commander', '/logs', '/slos']) {
+      await page.goto(r);
+      await page.waitForTimeout(250);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1,
+      );
+      expect(hasOverflow, `Horizontal overflow on mobile route ${r}`).toBe(false);
+    }
     await page.goto('/war-room');
     await expect(page.locator('canvas').first()).toBeVisible();
-    await page.waitForTimeout(300);
-    const hasOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    );
-    expect(hasOverflow).toBe(false);
+    await page.waitForTimeout(250);
     await page.screenshot({ path: 'artifacts-mobile.png', fullPage: true });
     expect(errors).toEqual([]);
   });

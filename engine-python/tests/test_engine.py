@@ -48,6 +48,7 @@ def test_ai_commander_rca_otlp_ingest_and_csv_sanitization() -> None:
     redis_traces = client.get("/traces?service=redis-cache")
     assert redis_traces.status_code == 200
     assert any(sp["service"] == "redis-cache" for sp in redis_traces.json()["waterfall_spans"])
+    first_span = redis_traces.json()["waterfall_spans"][0]
 
     otlp = client.post(
         "/ingest/span",
@@ -74,11 +75,58 @@ def test_ai_commander_rca_otlp_ingest_and_csv_sanitization() -> None:
         },
     )
     assert rca.status_code == 200
-    assert rca.json()["root_cause_service"] == "postgres-primary"
-    assert len(rca.json()["recommended_mitigations"]) >= 2
-    assert "STATUS UPDATE DRAFT" in rca.json()["answer"]
-    assert "otel_spans" in rca.json()["suggested_sql"]
+    body = rca.json()
+    assert body["root_cause_service"] == "postgres-primary"
+    assert len(body["recommended_mitigations"]) >= 2
+    assert "STATUS UPDATE DRAFT" in body["answer"]
+    assert "otel_spans" in body["suggested_sql"]
+    assert "pgbouncer" in body["config_patch"]["target_file"].lower()
+    assert "+max_client_conn = 250" in body["config_patch"]["diff"]
+
+    span_exp = client.post(
+        "/traces/explain",
+        json={"trace_id": first_span["trace_id"], "span_id": first_span["span_id"]},
+    )
+    assert span_exp.status_code == 200
+    assert span_exp.json()["share_of_trace_pct"] > 0
+
+    log_exp = client.post(
+        "/logs/explain",
+        json={
+            "sql": "SELECT service, duration_ms FROM otel_spans LIMIT 5",
+            "row_count": 2,
+            "sample_rows": [{"service": "payment-worker", "duration_ms": 640.0}],
+        },
+    )
+    assert log_exp.status_code == 200
+    assert "payment-worker" in log_exp.json()["summary"]
 
     assert sanitize_csv_cell("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")"
     assert sanitize_csv_cell("+SUM(A1)") == "'+SUM(A1)"
+    assert sanitize_csv_cell("@cmd") == "'@cmd"
     assert sanitize_csv_cell("SEV-1") == "SEV-1"
+
+
+def test_sql_sandbox_adversarial_vectors_and_chaos_matrix() -> None:
+    for adv_sql in [
+        "COPY otel_spans TO '/tmp/out.csv'",
+        "ATTACH '/tmp/evil.db' AS evil",
+        "PRAGMA table_info('otel_spans')",
+        "SELECT * FROM sqlite_scan('/tmp/a.db', 't')",
+        "SELECT * FROM users",
+    ]:
+        assert client.post("/logs/sql", json={"sql": adv_sql}).status_code == 400
+        v = client.post("/logs/sql/verify", json={"sql": adv_sql})
+        assert v.status_code == 200
+        assert v.json()["allowed"] is False
+
+    for scenario, expected_target in [
+        ("redis_latency_spike", "redis-cache"),
+        ("payment_gateway_502", "payment-worker"),
+        ("cpu_throttling", "checkout-api"),
+    ]:
+        res = client.post("/chaos/inject", json={"scenario": scenario})
+        assert res.status_code == 200
+        assert res.json()["target_service"] == expected_target
+
+    client.post("/chaos/inject", json={"scenario": "recover_all"})

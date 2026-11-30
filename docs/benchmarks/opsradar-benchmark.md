@@ -5,7 +5,7 @@ Executed against the live Docker Compose stack (`frontend` Nginx -> `backend-jav
 ## Scenario & Workload
 
 - **Tool:** `grafana/k6:latest`
-- **Load Profile:** `8` Virtual Users (`vus`), `15s` sustained run (`367` complete iterations, `1116` HTTP requests, `73.08 req/s`)
+- **Load Profile:** `8` Virtual Users (`vus`), `15s` sustained run (`365` complete iterations, `1110` HTTP requests, `73.29 req/s`)
 - **Measured Paths:**
   1. `GET /api/v1/topology` (6-service dependency mesh + 12m rolling tail latency)
   2. `POST /graphql` (`incidents` + `@BatchMapping` timelineEvents)
@@ -16,12 +16,12 @@ Executed against the live Docker Compose stack (`frontend` Nginx -> `backend-jav
 
 | Endpoint / Operation | Avg | Median (p50) | p90 | p95 | Max | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **OTel Traces & Waterfall (`/api/v1/traces`)** | `8.53 ms` | `7.31 ms` | `14.38 ms` | `16.70 ms` | `30.43 ms` | `200 OK` |
-| **REST Service Topology (`/api/v1/topology`)** | `9.54 ms` | `7.78 ms` | `13.99 ms` | `18.57 ms` | `53.12 ms` | `200 OK` |
-| **GraphQL `incidents` + `@BatchMapping` (`/graphql`)** | `11.55 ms` | `9.19 ms` | `17.76 ms` | `23.15 ms` | `124.93 ms` | `200 OK` |
-| **Sandboxed DuckDB Log SQL (`/api/v1/logs/sql`)** | `21.23 ms` | `20.65 ms` | `24.04 ms` | `25.53 ms` | `28.69 ms` | `200 OK` |
-| **Overall HTTP Duration** | **`10.02 ms`** | **`8.09 ms`** | **`16.31 ms`** | **`20.31 ms`** | **`124.93 ms`** | **PASS (`< 250ms`)** |
+| **OTel Traces & Waterfall (`/api/v1/traces`)** | `8.44 ms` | `6.96 ms` | `14.24 ms` | `18.56 ms` | `28.27 ms` | `200 OK` |
+| **REST Service Topology (`/api/v1/topology`)** | `9.34 ms` | `7.18 ms` | `13.73 ms` | `21.01 ms` | `94.76 ms` | `200 OK` |
+| **GraphQL `incidents` + `@BatchMapping` (`/graphql`)** | `10.91 ms` | `8.75 ms` | `16.47 ms` | `25.87 ms` | `42.48 ms` | `200 OK` |
+| **Sandboxed DuckDB Log SQL (`/api/v1/logs/sql`)** | `24.45 ms` | `21.54 ms` | `27.49 ms` | `36.59 ms` | `56.79 ms` | `200 OK` |
+| **Overall HTTP Duration** | **`9.76 ms`** | **`7.60 ms`** | **`16.25 ms`** | **`22.54 ms`** | **`94.76 ms`** | **PASS (`< 250ms`)** |
 
-- **Checks Succeeded:** `100.00%` (`1116 / 1116`)
-- **Failed Requests:** `0.00%` (`0 / 1116`, threshold `< 2%`)
-- **Network Throughput:** `5.1 MB` received (`335 kB/s`), `187 kB` sent (`12 kB/s`)
+- **Checks Succeeded:** `100.00%` (`1110 / 1110`)
+- **Failed Requests:** `0.00%` (`0 / 1110`, threshold `< 2%`)
+- **Network Throughput:** `5.3 MB` received (`347 kB/s`), `186 kB` sent (`12 kB/s`)

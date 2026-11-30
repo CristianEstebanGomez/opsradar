@@ -129,6 +129,12 @@ class ServiceAnomalyMetric(BaseModel):
     error_rate_pct: float
 
 
+class ConfigPatchSuggestion(BaseModel):
+    title: str
+    target_file: str
+    diff: str
+
+
 class AnalyzeIncidentResponse(BaseModel):
     incident_id: int
     root_cause_service: str
@@ -140,12 +146,44 @@ class AnalyzeIncidentResponse(BaseModel):
     question: str | None = None
     answer: str
     suggested_sql: str
+    config_patch: ConfigPatchSuggestion
     anomalies: list[ServiceAnomalyMetric]
     evidence_trace_ids: list[str]
     evidence_log_samples: list[str]
     recommended_mitigations: list[str]
     postmortem_markdown: str
     analyze_ms: float
+
+
+class ExplainSpanRequest(BaseModel):
+    trace_id: str = Field(min_length=3, max_length=64)
+    span_id: str = Field(min_length=3, max_length=80)
+    byok_api_key: str | None = None
+    byok_model: str | None = None
+
+
+class ExplainSpanResponse(BaseModel):
+    trace_id: str
+    span_id: str
+    service: str
+    share_of_trace_pct: float
+    source: str
+    explanation: str
+    suggested_sql: str
+
+
+class ExplainLogsRequest(BaseModel):
+    sql: str = Field(min_length=8, max_length=2000)
+    row_count: int = Field(ge=0, le=500)
+    sample_rows: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    byok_api_key: str | None = None
+    byok_model: str | None = None
+
+
+class ExplainLogsResponse(BaseModel):
+    source: str
+    summary: str
+    next_sql: str
 
 
 class OtlpSpanIngestRequest(BaseModel):

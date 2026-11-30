@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { OpsApiService } from '../core/ops-api.service';
 import {
   AnalyzeIncidentResponse,
+  ExplainSpanResponse,
   GraphqlTimelineEvent,
   IncidentView,
   TraceListResponse,
@@ -371,6 +372,40 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                   </div>
                 </div>
 
+                <!-- AI Config Diff Remediation Patch + Postmortem Export -->
+                @if (r.config_patch; as patch) {
+                  <div class="bg-[#ffffff] border border-[#d0d1cc] rounded overflow-hidden">
+                    <div class="px-3.5 py-2 bg-[#e4e4e0] border-b border-[#d0d1cc] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
+                      <div>
+                        <strong class="text-[#18191b]">AI Infra Config Patch: {{ patch.title }}</strong>
+                        <span class="text-[#55585e] ml-2">({{ patch.target_file }})</span>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="copyPatch(patch.diff)"
+                        class="px-2.5 py-1 rounded bg-[#18191b] text-[#ffffff] hover:bg-[#323438] cursor-pointer"
+                      >
+                        {{ copiedPatch() ? 'Patch Copied!' : 'Copy Config Diff' }}
+                      </button>
+                    </div>
+                    <div class="p-3 bg-[#18191b] text-[11px] font-mono-num overflow-x-auto space-y-0.5">
+                      @for (line of diffLines(patch.diff); track $index) {
+                        <div
+                          [class]="
+                            line.startsWith('+') && !line.startsWith('+++')
+                              ? 'text-[#6ee7b7]'
+                              : line.startsWith('-') && !line.startsWith('---')
+                                ? 'text-[#fca5a5]'
+                                : 'text-[#94a3b8]'
+                          "
+                        >
+                          {{ line }}
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
                 <!-- High-Contrast Graphite Postmortem Export Block -->
                 <div class="bg-[#18191b] text-[#eeeeec] rounded p-4 space-y-2">
                   <div class="flex items-center justify-between gap-2">
@@ -423,7 +458,7 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
             @for (sp of td.waterfall_spans; track sp.span_id) {
               <button
                 type="button"
-                (click)="inspectedSpan.set(sp)"
+                (click)="selectSpan(sp)"
                 class="w-full text-left grid grid-cols-1 md:grid-cols-12 gap-2 items-center text-xs font-mono-num rounded px-3 py-2 border transition-colors cursor-pointer"
                 [class]="
                   inspectedSpan()?.span_id === sp.span_id
@@ -455,21 +490,40 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
           </div>
 
           @if (inspectedSpan(); as sel) {
-            <div class="bg-[#e4e4e0] border border-[#d0d1cc] rounded p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
-              <div>
-                <strong>Span {{ sel.span_id }}</strong> · service=<span class="text-[#c2501b]">{{ sel.service }}</span> ·
-                offset={{ sel.start_offset_ms }}ms · status={{ sel.status_code }}
-                @if (sel.error_message) {
-                  <span class="block text-[#c81e1e] mt-1">Error Payload: {{ sel.error_message }}</span>
-                }
+            <div class="bg-[#e4e4e0] border border-[#d0d1cc] rounded p-3 space-y-2 text-xs font-mono-num">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <strong>Span {{ sel.span_id }}</strong> · service=<span class="text-[#c2501b]">{{ sel.service }}</span> ·
+                  offset={{ sel.start_offset_ms }}ms · status={{ sel.status_code }}
+                  @if (sel.error_message) {
+                    <span class="block text-[#c81e1e] mt-1">Error Payload: {{ sel.error_message }}</span>
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="diagnoseSpan(sel)"
+                    class="px-2.5 py-1 rounded bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] cursor-pointer"
+                  >
+                    Explain Span with AI
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openTraceSql(sel.trace_id)"
+                    class="px-2.5 py-1 rounded bg-[#ffffff] border border-[#d0d1cc] hover:border-[#18191b] text-[#18191b] cursor-pointer"
+                  >
+                    Inspect in DuckDB SQL &rarr;
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                (click)="openTraceSql(sel.trace_id)"
-                class="px-2.5 py-1 rounded bg-[#ffffff] border border-[#d0d1cc] hover:border-[#18191b] text-[#18191b] cursor-pointer"
-              >
-                Inspect in DuckDB SQL &rarr;
-              </button>
+              @if (spanExplanation(); as spExp) {
+                <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-2.5 font-sans text-[#18191b] space-y-1">
+                  <div class="text-[11px] font-mono-num text-[#157f56] font-semibold">
+                    AI Span Diagnosis · {{ spExp.share_of_trace_pct }}% of trace duration · {{ spExp.source }}
+                  </div>
+                  <p class="text-xs leading-relaxed">{{ spExp.explanation }}</p>
+                </div>
+              }
             </div>
           }
         </section>
@@ -489,11 +543,13 @@ export class CommanderPageComponent implements OnInit {
   readonly traceData = signal<TraceListResponse | null>(null);
   readonly timelineEvents = signal<GraphqlTimelineEvent[]>([]);
   readonly inspectedSpan = signal<TraceSpanItem | null>(null);
+  readonly spanExplanation = signal<ExplainSpanResponse | null>(null);
   readonly showByok = signal<boolean>(false);
   readonly analyzing = signal<boolean>(false);
   readonly investigationStep = signal<number>(1);
   readonly lastAnalyzedAt = signal<string | null>(null);
   readonly copiedPostmortem = signal<boolean>(false);
+  readonly copiedPatch = signal<boolean>(false);
   readonly actionFeedback = signal<string | null>(null);
   readonly errorBanner = signal<string | null>(null);
 
@@ -641,8 +697,33 @@ export class CommanderPageComponent implements OnInit {
 
   async selectTrace(traceId: string): Promise<void> {
     this.inspectedSpan.set(null);
+    this.spanExplanation.set(null);
     const inc = this.selectedIncident();
     this.traceData.set(await this.api.getTraces(traceId, inc?.rootService));
+  }
+
+  selectSpan(sp: TraceSpanItem): void {
+    this.inspectedSpan.set(sp);
+    this.spanExplanation.set(null);
+  }
+
+  async diagnoseSpan(sp: TraceSpanItem): Promise<void> {
+    this.errorBanner.set(null);
+    try {
+      this.spanExplanation.set(await this.api.explainSpan(sp.trace_id, sp.span_id));
+    } catch {
+      this.errorBanner.set('Failed to explain span telemetry.');
+    }
+  }
+
+  diffLines(diff: string): string[] {
+    return diff.split('\n');
+  }
+
+  copyPatch(diff: string): void {
+    void this.copyTextSafely(diff);
+    this.copiedPatch.set(true);
+    setTimeout(() => this.copiedPatch.set(false), 2000);
   }
 
   openSuggestedSql(sql: string): void {
@@ -655,11 +736,35 @@ export class CommanderPageComponent implements OnInit {
   }
 
   copyPostmortem(md: string): void {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(md);
-    }
+    void this.copyTextSafely(md);
     this.copiedPostmortem.set(true);
     setTimeout(() => this.copiedPostmortem.set(false), 2000);
+  }
+
+  private async copyTextSafely(text: string): Promise<void> {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch {
+      // Clipboard API blocked on insecure/headless context; use textarea fallback
+    }
+    if (typeof document === 'undefined') return;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch {
+      // Ignore if copy unsupported
+    } finally {
+      document.body.removeChild(ta);
+    }
   }
 
   spanLeftPct(offset: number): number {

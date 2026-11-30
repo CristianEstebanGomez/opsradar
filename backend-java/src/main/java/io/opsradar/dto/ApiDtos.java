@@ -34,6 +34,19 @@ public final class ApiDtos {
             @Size(max = 500) String question
     ) {}
 
+    public record ExplainSpanInput(
+            @NotBlank @Size(max = 64) String traceId,
+            @NotBlank @Size(max = 80) String spanId,
+            String byokModel
+    ) {}
+
+    public record ExplainLogsInput(
+            @NotBlank @Size(min = 8, max = 2000) String sql,
+            @Min(0) @Max(500) int rowCount,
+            java.util.List<java.util.Map<String, Object>> sampleRows,
+            String byokModel
+    ) {}
+
     public record OtlpSpanInput(
             @NotBlank @Size(min = 2, max = 64) String service,
             @NotBlank @Size(min = 2, max = 120) String operation,

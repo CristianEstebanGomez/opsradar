@@ -1,9 +1,13 @@
 package io.opsradar.web;
 
 import io.opsradar.client.OpsEngineClient;
+import io.opsradar.dto.ApiDtos.ExplainLogsInput;
+import io.opsradar.dto.ApiDtos.ExplainSpanInput;
 import io.opsradar.dto.ApiDtos.OtlpSpanInput;
 import io.opsradar.dto.ApiDtos.SloDefinitionView;
 import io.opsradar.dto.ApiDtos.SqlQueryInput;
+import io.opsradar.dto.EngineDtos.ExplainLogsResponse;
+import io.opsradar.dto.EngineDtos.ExplainSpanResponse;
 import io.opsradar.dto.EngineDtos.OtlpSpanIngestResponse;
 import io.opsradar.dto.EngineDtos.SqlLogQueryResponse;
 import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
@@ -22,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -84,6 +89,24 @@ public class TelemetryController {
     @PostMapping("/logs/sql/verify")
     public SqlVerifyResponse verifyLogsSql(@Valid @RequestBody SqlQueryInput input) {
         return engineClient.verifyLogsSql(input.sql());
+    }
+
+    @PostMapping("/traces/explain")
+    public ExplainSpanResponse explainSpan(
+            @Valid @RequestBody ExplainSpanInput input,
+            @RequestHeader(value = "X-OpenRouter-Key", required = false) String byokKey
+    ) {
+        return engineClient.explainSpan(input.traceId(), input.spanId(), byokKey, input.byokModel());
+    }
+
+    @PostMapping("/logs/explain")
+    public ExplainLogsResponse explainLogs(
+            @Valid @RequestBody ExplainLogsInput input,
+            @RequestHeader(value = "X-OpenRouter-Key", required = false) String byokKey
+    ) {
+        return engineClient.explainLogs(
+                input.sql(), input.rowCount(), input.sampleRows(), byokKey, input.byokModel()
+        );
     }
 
     @GetMapping("/slos")
