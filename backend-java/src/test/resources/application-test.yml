@@ -1,0 +1,13 @@
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6399
+
+opsradar:
+  rate-limit:
+    enabled: false
+
+management:
+  tracing:
+    enabled: false

@@ -1,0 +1,52 @@
+type Query {
+    slos: [SloDefinitionView!]!
+    incidents(status: String): [IncidentView!]!
+    topology: TopologySnapshot!
+}
+
+type SloDefinitionView {
+    id: ID!
+    serviceName: String!
+    availabilityTargetPct: Float!
+    latencyP99BudgetMs: Float!
+    errorBudgetMinutes30d: Int!
+    ownerTeam: String!
+}
+
+type IncidentView {
+    id: ID!
+    title: String!
+    severity: String!
+    status: String!
+    rootService: String!
+    scenario: String!
+    summary: String
+    commanderUsername: String!
+    mttrSeconds: Int
+    timelineEvents: [TimelineEventView!]!
+}
+
+type TimelineEventView {
+    id: ID!
+    actor: String!
+    eventType: String!
+    message: String!
+    createdAt: String!
+}
+
+type ServiceNode {
+    service: String!
+    layer: String!
+    rps: Float!
+    errorRatePct: Float!
+    p99Ms: Float!
+    saturationPct: Float!
+    status: String!
+}
+
+type TopologySnapshot {
+    activeChaosScenario: String!
+    overallStatus: String!
+    computeMs: Float!
+    nodes: [ServiceNode!]!
+}

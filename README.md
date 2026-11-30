@@ -1,0 +1,62 @@
+# OpsRadar + AI Incident Commander
+
+> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & AI Root-Cause Analysis studio built on **Angular 21 (Obsidian War-Room Canvas Topology + Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 3.5 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Angular 21 War-Room UI\nObsidian Topology Canvas · Trace Waterfall · DuckDB LogQL"]
+    GW["Spring Boot 3.5 Gateway (Java 21)\nREST · GraphQL @BatchMapping · SSE Stream · Demo JWT · RateLimit"]
+    PY["FastAPI Engine (Python 3.12)\nOTel Mesh · Chaos Injector · DuckDB sqlglot Sandbox · AI RCA"]
+    PG[("PostgreSQL 16\nSLOs · Incidents & MTTR · Timeline · OTLP Audit")]
+    RD[("Redis 7\nRate Limiting · AI Daily Quotas · Metric Cache")]
+
+    UI <-->|"REST / GraphQL / SSE"| GW
+    GW <-->|"HTTP/1.1 + Resilience4j"| PY
+    GW <-->|"JDBC + Flyway"| PG
+    GW <--> RD
+    PY <--> RD
+```
+
+See [Functional Spec](docs/SPEC.md), [Architecture & ADRs](docs/architecture.md), [Design System](DESIGN.md), [Security Policy](SECURITY.md), and [Zero-Cost Deploy Guide](docs/deploy-free.md).
+
+---
+
+## Key Capabilities
+
+- **Live Incident War-Room & Dependency Radar (`/war-room`)**: Interactive HTML5 Canvas 6-service mesh showing real-time edge error pulses, `p99` latency, and RPS over SSE (`/api/v1/stream/radar`) + interactive **Chaos Fault Injector**.
+- **AI Incident Commander & Distributed Trace Waterfall (`/commander`)**: Grounded z-score anomaly detection + OpenTelemetry trace root-span correlation powered by OpenRouter `:free`/BYOK (plus deterministic local SRE fallback), lifecycle workflow (`OPEN -> MITIGATED -> RESOLVED`) with PostgreSQL MTTR tracking, and copyable Markdown Postmortem.
+- **Zero-Trust DuckDB Log & Span SQL Studio (`/logs`)**: `sqlglot` AST allowlisting + locked DuckDB (`enable_external_access = false`, `lock_configuration = true`, `256MB` cap, `3s` timeout) querying `otel_spans` & `structured_logs`, plus CWE-1236 hardened CSV exports.
+- **SLO Error Budgets & OTLP Span Ingestion (`/slos`)**: Live 30-day rolling error budget burn rates from PostgreSQL `slo_definitions` and interactive custom OTLP span JSON ingestion.
+- **Verified Load Benchmark**: [`docs/benchmarks/opsradar-benchmark.md`](docs/benchmarks/opsradar-benchmark.md) (`100.00%` pass, `p(95) = 36.80 ms`).
+
+---
+
+## Verified Screenshots
+
+- Incident War-Room & Dependency Radar: [`docs/screenshots/warroom.png`](docs/screenshots/warroom.png)
+- AI Incident Commander & Trace Waterfall: [`docs/screenshots/commander.png`](docs/screenshots/commander.png)
+- Zero-Trust DuckDB Log SQL Studio: [`docs/screenshots/logs.png`](docs/screenshots/logs.png)
+- Mobile Responsive (`390px`): [`docs/screenshots/mobile.png`](docs/screenshots/mobile.png)
+
+---
+
+## Quickstart
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+- **OpsRadar Studio:** `http://localhost:4200`
+- **Spring Boot Swagger UI:** `http://localhost:8080/swagger-ui.html`
+- **GraphiQL Explorer:** `http://localhost:8080/graphiql`
+- **FastAPI Docs:** `http://localhost:8001/docs`
+
+Zero-cost production overlay (`0 €/mes` Oracle Cloud ARM64 + Caddy HTTPS):
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+```

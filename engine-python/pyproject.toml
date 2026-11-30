@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opsradar-engine"
+version = "0.1.0"
+description = "OpenTelemetry microservice mesh, chaos fault injector, DuckDB sqlglot log studio & AI Incident Commander"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115.12,<0.120",
+  "uvicorn[standard]>=0.34.0,<0.36",
+  "pydantic>=2.10.0,<3.0",
+  "pydantic-settings>=2.7.0,<3.0",
+  "httpx>=0.28.1,<0.29",
+  "duckdb>=1.2.1,<1.4",
+  "polars>=1.24.0,<1.35",
+  "pyarrow>=19.0.0,<22.0",
+  "numpy>=2.1.0,<3.0",
+  "sqlglot>=26.0.0,<28.0",
+  "redis>=5.2.1,<6.0",
+  "prometheus-fastapi-instrumentator>=7.0.2,<8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.5",
+  "ruff>=0.9.9",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

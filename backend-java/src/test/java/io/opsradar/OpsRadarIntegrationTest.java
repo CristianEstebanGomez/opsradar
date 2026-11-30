@@ -1,0 +1,147 @@
+package io.opsradar;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.opsradar.client.OpsEngineClient;
+import io.opsradar.dto.EngineDtos.AnalyzeIncidentResponse;
+import io.opsradar.dto.EngineDtos.ChaosInjectResponse;
+import io.opsradar.dto.EngineDtos.ServiceAnomalyMetric;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+@ActiveProfiles("test")
+class OpsRadarIntegrationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("opsradar_test")
+            .withUsername("opstest")
+            .withPassword("opstest");
+
+    @DynamicPropertySource
+    static void registerProps(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ObjectMapper mapper;
+
+    @MockitoBean
+    OpsEngineClient engineClient;
+
+    @BeforeEach
+    void setupMocks() {
+        when(engineClient.injectChaos(anyString())).thenReturn(
+                new ChaosInjectResponse(
+                        "redis_latency_spike", "redis-cache",
+                        List.of("redis-cache", "auth-service"),
+                        "SEV-2: Redis BGSAVE Fork Spike",
+                        "SEV-2", "Eviction fork stall", 14, 14
+                )
+        );
+        when(engineClient.analyzeIncident(anyLong(), anyString(), anyString(), anyString(), any(), any(), any()))
+                .thenReturn(
+                        new AnalyzeIncidentResponse(
+                                1L, "postgres-primary",
+                                List.of("api-gateway", "checkout-api", "postgres-primary"),
+                                List.of("checkout-api"),
+                                94, "deterministic_sre_correlator",
+                                "Pool exhausted on postgres-primary.",
+                                List.of(new ServiceAnomalyMetric("postgres-primary", 48.0, 620.0, 9.2, 11.4)),
+                                List.of("tr_err00d1"), List.of("[postgres-primary] FATAL slots exhausted"),
+                                List.of("Increase PgBouncer pool"), "## Postmortem", 4.1
+                        )
+                );
+    }
+
+    @Test
+    void slosAndIncidentsSeedAndMutationsRequireJwt() throws Exception {
+        mvc.perform(get("/api/v1/slos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6));
+
+        mvc.perform(post("/api/v1/chaos/inject")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenario\":\"redis_latency_spike\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void jwtChaosInjectAiAnalyzeAndIncidentResolveWorkEndToEnd() throws Exception {
+        String tokBody = mvc.perform(post("/api/v1/auth/demo-token"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = mapper.readTree(tokBody).get("token").asText();
+
+        String chaosRes = mvc.perform(post("/api/v1/chaos/inject")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenario\":\"redis_latency_spike\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openedIncident.rootService").value("redis-cache"))
+                .andReturn().getResponse().getContentAsString();
+
+        long id = mapper.readTree(chaosRes).get("openedIncident").get("id").asLong();
+        assertThat(id).isPositive();
+
+        mvc.perform(post("/api/v1/incidents/" + id + "/analyze")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confidence_pct").value(94));
+
+        mvc.perform(patch("/api/v1/incidents/" + id + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"RESOLVED\",\"note\":\"Cleared during integration test\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.mttrSeconds").isNumber());
+    }
+
+    @Test
+    void graphqlBatchMappingHydratesIncidentTimelinesWithoutNPlusOne() throws Exception {
+        String gqlRes = mvc.perform(post("/graphql")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"query":"{ incidents { id title status timelineEvents { actor eventType message } } slos { serviceName } }"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode data = mapper.readTree(gqlRes).get("data");
+        assertThat(data.get("slos").size()).isEqualTo(6);
+        assertThat(data.get("incidents").size()).isGreaterThanOrEqualTo(2);
+    }
+}
