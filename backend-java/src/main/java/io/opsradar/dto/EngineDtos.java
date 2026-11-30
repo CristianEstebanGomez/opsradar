@@ -90,6 +90,12 @@ public final class EngineDtos {
             @JsonProperty("query_ms") double queryMs
     ) {}
 
+    public record SqlVerifyResponse(
+            boolean allowed,
+            String reason,
+            @JsonProperty("sanitized_sql") String sanitizedSql
+    ) {}
+
     public record ServiceAnomalyMetric(
             String service,
             @JsonProperty("baseline_p99_ms") double baselineP99Ms,
@@ -106,6 +112,9 @@ public final class EngineDtos {
             @JsonProperty("confidence_pct") int confidencePct,
             String source,
             String summary,
+            String question,
+            String answer,
+            @JsonProperty("suggested_sql") String suggestedSql,
             List<ServiceAnomalyMetric> anomalies,
             @JsonProperty("evidence_trace_ids") List<String> evidenceTraceIds,
             @JsonProperty("evidence_log_samples") List<String> evidenceLogSamples,

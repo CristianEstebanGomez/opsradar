@@ -29,7 +29,10 @@ public final class ApiDtos {
             @NotBlank @Size(max = 500) String message
     ) {}
 
-    public record AnalyzeByokInput(String byokModel) {}
+    public record AnalyzeByokInput(
+            String byokModel,
+            @Size(max = 500) String question
+    ) {}
 
     public record OtlpSpanInput(
             @NotBlank @Size(min = 2, max = 64) String service,

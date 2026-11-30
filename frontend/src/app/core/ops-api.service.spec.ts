@@ -29,11 +29,19 @@ describe('OpsApiService', () => {
     await authPromise;
 
     service.byokKey.set('sk-or-test-key');
-    const rcaPromise = service.analyzeIncident(1);
+    const rcaPromise = service.analyzeIncident(1, 'Explain bottleneck');
     const rcaReq = httpMock.expectOne('/api/v1/incidents/1/analyze');
     expect(rcaReq.request.headers.get('Authorization')).toBe('Bearer ops-jwt');
     expect(rcaReq.request.headers.get('X-OpenRouter-Key')).toBe('sk-or-test-key');
+    expect(rcaReq.request.body.question).toBe('Explain bottleneck');
     rcaReq.flush({ incident_id: 1 });
     await rcaPromise;
+
+    const verifyPromise = service.verifyLogsSql("SELECT * FROM read_text('/etc/passwd')");
+    const verifyReq = httpMock.expectOne('/api/v1/logs/sql/verify');
+    expect(verifyReq.request.method).toBe('POST');
+    verifyReq.flush({ allowed: false, reason: 'Blocked AST read_text', sanitized_sql: null });
+    const verdict = await verifyPromise;
+    expect(verdict.allowed).toBe(false);
   });
 });

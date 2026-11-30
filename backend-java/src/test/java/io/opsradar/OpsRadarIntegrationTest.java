@@ -17,6 +17,7 @@ import io.opsradar.client.OpsEngineClient;
 import io.opsradar.dto.EngineDtos.AnalyzeIncidentResponse;
 import io.opsradar.dto.EngineDtos.ChaosInjectResponse;
 import io.opsradar.dto.EngineDtos.ServiceAnomalyMetric;
+import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,7 +72,10 @@ class OpsRadarIntegrationTest {
                         "SEV-2", "Eviction fork stall", 14, 14
                 )
         );
-        when(engineClient.analyzeIncident(anyLong(), anyString(), anyString(), anyString(), any(), any(), any()))
+        when(engineClient.verifyLogsSql(anyString())).thenReturn(
+                new SqlVerifyResponse(false, "External or system function 'read_text' is blocked.", null)
+        );
+        when(engineClient.analyzeIncident(anyLong(), anyString(), anyString(), anyString(), any(), any(), any(), any()))
                 .thenReturn(
                         new AnalyzeIncidentResponse(
                                 1L, "postgres-primary",
@@ -79,6 +83,9 @@ class OpsRadarIntegrationTest {
                                 List.of("checkout-api"),
                                 94, "deterministic_sre_correlator",
                                 "Pool exhausted on postgres-primary.",
+                                "Draft status update",
+                                "Priority investigation confirmed postgres-primary saturation.",
+                                "SELECT trace_id, service, duration_ms FROM otel_spans WHERE service = 'postgres-primary' LIMIT 20",
                                 List.of(new ServiceAnomalyMetric("postgres-primary", 48.0, 620.0, 9.2, 11.4)),
                                 List.of("tr_err00d1"), List.of("[postgres-primary] FATAL slots exhausted"),
                                 List.of("Increase PgBouncer pool"), "## Postmortem", 4.1
@@ -117,9 +124,18 @@ class OpsRadarIntegrationTest {
         assertThat(id).isPositive();
 
         mvc.perform(post("/api/v1/incidents/" + id + "/analyze")
-                        .header("Authorization", "Bearer " + token))
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"Draft status update\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.confidence_pct").value(94));
+                .andExpect(jsonPath("$.confidence_pct").value(94))
+                .andExpect(jsonPath("$.suggested_sql").isString());
+
+        mvc.perform(post("/api/v1/logs/sql/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sql\":\"SELECT * FROM read_text('/etc/passwd')\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowed").value(false));
 
         mvc.perform(patch("/api/v1/incidents/" + id + "/status")
                         .header("Authorization", "Bearer " + token)

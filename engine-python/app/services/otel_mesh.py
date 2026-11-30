@@ -217,23 +217,32 @@ class OtelMeshService:
 
     def _seed_initial_telemetry(self) -> None:
         now = datetime.now(UTC)
-        # Generate 40 healthy traces + 6 pre-existing anomaly traces (so UI looks rich on boot!)
-        for idx in range(40):
-            ts = (now - timedelta(minutes=30 - idx * 0.6)).isoformat()
+        # Generate 36 healthy baseline traces + historical failure signatures across services
+        for idx in range(36):
+            ts = (now - timedelta(minutes=30 - idx * 0.65)).isoformat()
             self._append_trace_tree(
                 trace_id=f"tr_{1000 + idx:04x}a9f",
                 ts=ts,
                 scenario="healthy",
                 rng_seed=idx + 1,
             )
-        for idx in range(6):
-            ts = (now - timedelta(minutes=8 - idx)).isoformat()
-            self._append_trace_tree(
-                trace_id=f"tr_err{idx:02x}d1",
-                ts=ts,
-                scenario="db_pool_exhaustion",
-                rng_seed=900 + idx,
-            )
+        historical_scenarios = [
+            ("redis_latency_spike", "rd", 2),
+            ("payment_gateway_502", "pw", 2),
+            ("cpu_throttling", "ck", 2),
+            ("db_pool_exhaustion", "db", 3),
+        ]
+        seed_offset = 900
+        for scen, tag, count in historical_scenarios:
+            for idx in range(count):
+                ts = (now - timedelta(minutes=12 - (seed_offset % 10))).isoformat()
+                self._append_trace_tree(
+                    trace_id=f"tr_{tag}{idx:02x}d1",
+                    ts=ts,
+                    scenario=scen,
+                    rng_seed=seed_offset + idx,
+                )
+            seed_offset += 10
 
     def _append_trace_tree(self, trace_id: str, ts: str, scenario: str, rng_seed: int) -> None:
         r = np.random.default_rng(rng_seed)
@@ -487,11 +496,20 @@ class OtelMeshService:
         with self._lock:
             spans = list(self._spans)
 
-        # Unique root/recent summary spans
-        filtered = spans if not service else [s for s in spans if s["service"] == service]
-        roots = [s for s in filtered if s["parent_span_id"] is None]
-        if not roots:
-            roots = filtered
+        # If filtering by service, match root traces touching that service (prefer error traces)
+        if service:
+            matching_error_ids = {
+                s["trace_id"] for s in spans if s["service"] == service and s["status"] == "ERROR"
+            }
+            matching_any_ids = matching_error_ids or {s["trace_id"] for s in spans if s["service"] == service}
+            roots = [s for s in spans if s["parent_span_id"] is None and s["trace_id"] in matching_any_ids]
+            if not roots:
+                roots = [s for s in spans if s["service"] == service]
+        else:
+            roots = [s for s in spans if s["parent_span_id"] is None]
+            if not roots:
+                roots = spans
+
         recent_roots = list(reversed(roots[-25:]))
 
         sel_id = trace_id or (
@@ -577,15 +595,21 @@ class OtelMeshService:
 
     def get_evidence_for_service(self, target_service: str) -> tuple[list[str], list[str]]:
         with self._lock:
-            err_spans = [
+            exact_spans = [
+                s for s in reversed(self._spans) if s["status"] == "ERROR" and s["service"] == target_service
+            ]
+            err_spans = exact_spans or [
                 s
                 for s in reversed(self._spans)
-                if s["status"] == "ERROR" and (s["service"] == target_service or s["service"] == "api-gateway")
+                if s["status"] == "ERROR" and s["service"] == "api-gateway"
             ]
-            err_logs = [
+            exact_logs = [
+                lg for lg in reversed(self._logs) if lg["level"] == "ERROR" and lg["service"] == target_service
+            ]
+            err_logs = exact_logs or [
                 lg
                 for lg in reversed(self._logs)
-                if lg["level"] == "ERROR" and (lg["service"] == target_service or lg["service"] == "checkout-api")
+                if lg["level"] == "ERROR" and lg["service"] == "checkout-api"
             ]
         trace_ids = list(dict.fromkeys([s["trace_id"] for s in err_spans]))[:4]
         log_lines = [

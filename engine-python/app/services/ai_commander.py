@@ -100,14 +100,37 @@ class AiCommanderService:
         causal_chain: list[str] = list(pb["chain"])  # type: ignore[arg-type]
         blast_radius: list[str] = list(pb["blast"])  # type: ignore[arg-type]
         mitigations: list[str] = list(pb["mitigations"])  # type: ignore[arg-type]
+        top_anom = next((a for a in anomalies if a.service == top_svc), anomalies[0] if anomalies else None)
+        z_val = top_anom.z_score if top_anom else 6.4
+        p99_val = top_anom.current_p99_ms if top_anom else 420.0
+        base_val = top_anom.baseline_p99_ms if top_anom else 48.0
 
         summary = (
             f"Root cause isolated on `{top_svc}` driving cascading latency/errors along "
             f"{' -> '.join(causal_chain)}. Statistical tail deviation reached "
-            f"z={anomalies[0].z_score if anomalies else 6.4} on {anomalies[0].service if anomalies else top_svc}."
+            f"z={z_val} ({p99_val}ms vs {base_val}ms baseline) on {top_svc}."
+        )
+        suggested_sql = (
+            f"SELECT trace_id, service, operation, duration_ms, status_code, error_message "
+            f"FROM otel_spans WHERE service = '{top_svc}' OR status = 'ERROR' ORDER BY duration_ms DESC LIMIT 20"
         )
         source = "deterministic_sre_correlator"
         confidence = 92
+
+        question_clean = (req.question or "").strip() or None
+        answer = self._synthesize_answer(
+            question=question_clean,
+            req=req,
+            top_svc=top_svc,
+            causal_chain=causal_chain,
+            blast_radius=blast_radius,
+            mitigations=mitigations,
+            trace_ids=trace_ids,
+            log_samples=log_samples,
+            p99_val=p99_val,
+            base_val=base_val,
+            z_val=z_val,
+        )
 
         # Determine whether caller supplied BYOK or server :free key applies safely
         key = (req.byok_api_key or "").strip() or self.settings.openrouter_api_key.strip()
@@ -115,9 +138,13 @@ class AiCommanderService:
         model = (req.byok_model or "").strip() if is_byok else self.settings.openrouter_model
 
         if key and (is_byok or (self._allow_server_model(model) and self._consume_demo_quota(client_ip))):
-            llm_summary = await self._query_openrouter_rca(key, model, req, causal_chain, log_samples)
-            if llm_summary:
-                summary = llm_summary
+            llm_reply = await self._query_openrouter_rca(key, model, req, causal_chain, log_samples, question_clean)
+            if llm_reply:
+                if question_clean:
+                    answer = llm_reply
+                else:
+                    summary = llm_reply
+                    answer = llm_reply
                 source = "openrouter_byok" if is_byok else "openrouter_free"
                 confidence = 95
 
@@ -130,12 +157,66 @@ class AiCommanderService:
             confidence_pct=confidence,
             source=source,  # type: ignore[arg-type]
             summary=summary,
+            question=question_clean,
+            answer=answer,
+            suggested_sql=suggested_sql,
             anomalies=anomalies[:5],
             evidence_trace_ids=trace_ids,
             evidence_log_samples=log_samples,
             recommended_mitigations=mitigations,
             postmortem_markdown=postmortem,
             analyze_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+        )
+
+    @staticmethod
+    def _synthesize_answer(
+        question: str | None,
+        req: AnalyzeIncidentRequest,
+        top_svc: str,
+        causal_chain: list[str],
+        blast_radius: list[str],
+        mitigations: list[str],
+        trace_ids: list[str],
+        log_samples: list[str],
+        p99_val: float,
+        base_val: float,
+        z_val: float,
+    ) -> str:
+        tr_ref = ", ".join(trace_ids[:3]) if trace_ids else "baseline trace window"
+        top_log = log_samples[0] if log_samples else f"[{top_svc}] Elevated p99 saturation detected"
+        if not question:
+            return (
+                f"Full SRE investigation complete for #{req.incident_id} ({req.severity}). "
+                f"Botleneck pinned to `{top_svc}` at {p99_val}ms p99 (vs {base_val}ms baseline, z={z_val}). "
+                f"Verified evidence traces: {tr_ref}. Recommended immediate action: {mitigations[0]}"
+            )
+        q = question.lower()
+        if any(k in q for k in ("slack", "status", "customer", "exec", "update", "comunicado")):
+            return (
+                f"[STATUS UPDATE DRAFT — {req.severity}] Investigating elevated latency and intermittent errors "
+                f"originating in `{top_svc}` (propagating across {' -> '.join(causal_chain[:-1])}). "
+                f"Current p99 stands at {p99_val}ms ({round(p99_val / max(base_val, 1.0), 1)}x nominal). "
+                f"On-call engineers are actively applying: {mitigations[0]}."
+            )
+        if any(k in q for k in ("sql", "duckdb", "query", "log")):
+            return (
+                f"To isolate `{top_svc}` errors in DuckDB LogQL, filter `otel_spans` by service `{top_svc}` "
+                f"or inspect failing trace IDs ({tr_ref}). Latest sample error: {top_log}"
+            )
+        if any(k in q for k in ("blast", "impact", "depend", "cascad", "waterfall", "trace")):
+            return (
+                f"Trace waterfall correlation across {tr_ref} confirms downstream amplification from `{top_svc}` "
+                f"across {len(blast_radius)} fault domains: {'; '.join(blast_radius)}. "
+                f"Primary fault signature observed: {top_log}."
+            )
+        if any(k in q for k in ("fix", "mitigat", "rollback", "resolve", "solucion", "remedi")):
+            steps = " | ".join(f"({i + 1}) {m}" for i, m in enumerate(mitigations))
+            return f"Priority remediation runbook for `{top_svc}` ({req.severity}): {steps}"
+        return (
+            f"Regarding \"{question}\" on `{top_svc}`: observed p99 is {p99_val}ms "
+            f"(z={z_val} vs {base_val}ms baseline). "
+            f"Affected chain: {' -> '.join(causal_chain)}. Key evidence ({tr_ref}): {top_log}. "
+            f"First mitigation: {mitigations[0]}."
         )
 
     def _allow_server_model(self, model: str) -> bool:
@@ -150,11 +231,13 @@ class AiCommanderService:
         req: AnalyzeIncidentRequest,
         chain: list[str],
         logs: list[str],
+        question: str | None = None,
     ) -> str | None:
+        q_part = f" Engineer question: {question}." if question else ""
         prompt = (
             f"Incident: {req.title} ({req.severity}). Causal chain: {' -> '.join(chain)}. "
-            f"Recent error logs: {json.dumps(logs[:3])}. "
-            "Respond with a concise 2-sentence SRE root-cause explanation grounded only in these facts."
+            f"Recent error logs: {json.dumps(logs[:3])}.{q_part} "
+            "Respond with a concise 2-3 sentence SRE triage answer grounded strictly in these facts."
         )
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:

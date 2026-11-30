@@ -1,40 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #090b0e;
-  --bg-surface: #101419;
-  --bg-well: #161c24;
-  --border-hairline: #242d3a;
-  --text-primary: #f3f5f7;
-  --text-muted: #94a3b8;
-  --accent-amber: #f59e0b;
-  --signal-healthy: #10b981;
-  --signal-critical: #ef4444;
+  --bg-canvas: #eeeeec;
+  --bg-surface: #ffffff;
+  --bg-well: #e4e4e0;
+  --bg-ink-band: #18191b;
+  --border-hairline: #d0d1cc;
+  --text-primary: #18191b;
+  --text-muted: #55585e;
+  --accent-vermilion: #c2501b;
+  --accent-vermilion-hover: #a54114;
+  --signal-healthy: #157f56;
+  --signal-warn: #b45309;
+  --signal-critical: #c81e1e;
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+
 .font-mono-num {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 ::selection {
-  background-color: var(--accent-amber);
-  color: #090b0e;
+  background-color: var(--accent-vermilion);
+  color: #ffffff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-amber);
+  outline: 2px solid var(--accent-vermilion);
   outline-offset: 2px;
 }
 
@@ -44,11 +53,11 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-canvas);
+  background: var(--bg-well);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-hairline);
+  background: #b8b9b3;
   border-radius: 3px;
 }
 

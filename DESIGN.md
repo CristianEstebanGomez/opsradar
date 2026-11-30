@@ -1,32 +1,33 @@
 # OpsRadar + AI Incident Commander — Design System (`DESIGN.md`)
 
-> Mode: **Operate** (OLED Obsidian SRE War-Room & Signal Operations Console)
-> Deliberately high-contrast dark tactical terminal distinct from `CryptoPulse` (blue fintech), `DataAtlas` (navy/teal GIS), and `F1 Race Control` (daylight Swiss racing paper).
+> Aesthetic Direction: **Industrial Steel & Safety Vermilion Engineering Desk** (derived from `taste-skill` `steel-orange` palette + `ibm-plex` typography + `impeccable` Operate surface conventions).
+> Deliberately light matte engineering workspace contrasting sharply against pitch-black AI dashboard clichés and against sibling portfolio projects (`CryptoPulse` dark blue fintech, `DataAtlas` navy/teal GIS, `F1 Race Control` warm racing paper `#F4F3EF` + crimson `#DC0000` condensed motorsport display).
 
 ## 1. Visual World & Palette
 
-**Physical Scene:** On-call Site Reliability Engineer responding to a PagerDuty/OTel cascade inside an obsidian telemetry war-room under low-glare lighting.
+**Physical Scene:** Precision reliability engineering desk and distributed systems schematic workbench — matte brushed aluminum surfaces, high-contrast carbon ink drafting typography, and international safety vermilion reserved strictly for active intervention controls.
 
 | Token | Value | Role |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#090B0E` | Pure obsidian terminal ground |
-| `--bg-surface` | `#101419` | Primary war-room panels, trace waterfalls, log tables |
-| `--bg-well` | `#161C24` | Elevated selectors, command wells, table headers |
-| `--border-hairline` | `#242D3A` | 1px crisp structural hairlines (no gradient borders) |
-| `--text-primary` | `#F3F5F7` | High-legibility phosphor white ink |
-| `--text-muted` | `#94A3B8` | Slate secondary annotations (>= 6.5:1 contrast on `#101419`) |
-| `--accent-amber` | `#F59E0B` | Primary CTA, AI Commander trigger, SLO burn warning |
-| `--on-amber` | `#090B0E` | Carbon text on amber CTA (> 10:1 WCAG AAA contrast) |
-| `--signal-healthy` | `#10B981` | Operational service / passed SLO check |
-| `--signal-critical` | `#EF4444` | SEV-1 outage, elevated 5xx, error span marker |
+| `--bg-canvas` | `#EEEEEC` | Matte brushed steel workspace ground |
+| `--bg-surface` | `#FFFFFF` | Elevated precision sheets, incident case files, waterfalls |
+| `--bg-well` | `#E4E4E0` | Recessed aluminum wells, control bars, table headers |
+| `--bg-ink-band` | `#18191B` | High-contrast graphite anchor band for postmortem preview & footer |
+| `--border-hairline` | `#D0D1CC` | 1px sharp engineering drafting hairlines (zero neon glow) |
+| `--text-primary` | `#18191B` | Deep carbon ink (> 14:1 contrast on `#FFFFFF`) |
+| `--text-muted` | `#55585E` | Architectural slate secondary annotations (> 6.2:1 contrast) |
+| `--accent-vermilion` | `#C2501B` | Primary CTA button, active command trigger, focus ring (`#FFFFFF` ink > 5.1:1) |
+| `--signal-healthy` | `#157F56` | Pine green operational healthy signal |
+| `--signal-warn` | `#B45309` | Ochre degraded / elevated p99 caution |
+| `--signal-critical` | `#C81E1E` | True simulated outage crimson (only surfaced when fault is active) |
 
 ## 2. Typography
 
-- **Headings, Navigation & Controls:** `Public Sans` (`400`, `500`, `600`, `700`).
-- **Telemetry / IDs / Latencies (`tabular-nums`):** `JetBrains Mono` strictly reserved for `trace_id`, latency `p99`, HTTP codes, SQL queries, and log payloads.
+- **UI, Headings & Navigation:** `IBM Plex Sans` (`400`, `500`, `600`, tight `-0.02em` heading tracking).
+- **Telemetry, Trace IDs, Latencies & SQL (`tabular-nums`):** `IBM Plex Mono` (`400`, `500`, `600`).
 
-## 3. Structural & Craft Floor Rules
+## 3. Structural & Craft Rules
 
-- Signature interaction: Live HTML5 Canvas **6-Service Dependency Topology Map** with animated error/healthy pulse traffic edges + click-to-isolate service cascade.
-- Zero gradient text, zero blur glassmorphism, zero left-edge colored stripes (`border-l-4`), zero emoji icons, zero eyebrow micro-kickers above headings.
-- Strict WCAG focus rings (`#F59E0B`), custom obsidian scrollbars, `::selection` in amber/obsidian, and `prefers-reduced-motion: reduce` support.
+- Signature visual element: Live schematic **6-Service Dependency Topology Canvas** on millimeter drafting grid (`#F8F8F6`) with animated request traffic pulses, directional arrowheads, and click-to-isolate service metrics.
+- Interactive AI Commander workflow: explicit 4-stage telemetry correlation indicator, natural-language SRE triage prompts, clickable evidence trace deep-links, SQL verification handoff, and one-click mitigation lifecycle transitions.
+- Zero AI clichés: zero pitch-black gradients, zero glassmorphism blur, zero left-edge colored stripes (`border-l-4`), zero emoji icons, zero HTTP 4xx console errors during normal UI testing.

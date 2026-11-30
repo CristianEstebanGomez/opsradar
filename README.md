@@ -1,6 +1,6 @@
 # OpsRadar + AI Incident Commander
 
-> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & AI Root-Cause Analysis studio built on **Angular 21 (Obsidian War-Room Canvas Topology + Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 3.5 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
+> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & Interactive AI Root-Cause Analysis studio built on **Angular 21 (Industrial Steel Schematic Canvas + Interactive Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 3.5 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
 
 ---
 

@@ -8,81 +8,148 @@ import { IncidentView, TopologySnapshotResponse } from '../core/models';
 import { EchartPanelComponent } from '../shared/echart-panel.component';
 import { TopologyCanvasComponent } from '../shared/topology-canvas.component';
 
+interface ChaosOption {
+  id: string;
+  label: string;
+}
+
 @Component({
   selector: 'app-war-room-page',
   standalone: true,
   imports: [CommonModule, FormsModule, TopologyCanvasComponent, EchartPanelComponent],
   template: `
     <div class="space-y-4">
-      <!-- Tactical Control Strip -->
-      <section class="bg-[#101419] border border-[#242d3a] rounded p-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2">
+      <!-- Architectural Control & Chaos Deck -->
+      <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <span
-              class="px-2.5 py-1 rounded text-xs font-mono-num font-bold border"
+              class="px-2.5 py-1 rounded text-xs font-mono-num font-semibold border"
               [class]="overallBadgeClass(topology()?.overall_status ?? 'HEALTHY')"
             >
               MESH: {{ topology()?.overall_status ?? 'CONNECTING' }}
             </span>
-            <span class="text-xs font-mono-num text-[#94a3b8]">
-              {{ topology()?.compute_ms ?? 0 }}ms · {{ sseLive() ? 'SSE LIVE' : 'PAUSED' }}
+            <span class="text-xs font-mono-num text-[#55585e]">
+              {{ topology()?.compute_ms ?? 0 }}ms · SSE {{ sseLive() ? api.sseConnectionState() : 'PAUSED' }} ·
+              Active Scenario: <strong class="text-[#18191b]">{{ topology()?.active_chaos_scenario ?? 'healthy' }}</strong>
             </span>
+            <button
+              type="button"
+              (click)="toggleSse()"
+              class="px-2.5 py-1 rounded text-xs font-semibold border border-[#d0d1cc] bg-[#eeeeec] hover:border-[#18191b] text-[#18191b] cursor-pointer"
+            >
+              {{ sseLive() ? 'Pause Stream' : 'Resume Stream' }}
+            </button>
           </div>
 
-          <button
-            type="button"
-            (click)="toggleSse()"
-            class="px-2.5 py-1 rounded text-xs font-semibold border border-[#242d3a] bg-[#161c24] hover:border-[#f59e0b] text-[#f3f5f7] cursor-pointer"
-          >
-            {{ sseLive() ? 'Pause Radar Stream' : 'Resume Radar Stream' }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <select
+              [(ngModel)]="selectedScenario"
+              aria-label="Chaos fault scenario"
+              class="bg-[#ffffff] border border-[#d0d1cc] rounded px-3 py-1.5 text-xs font-semibold text-[#18191b] cursor-pointer"
+            >
+              <option value="db_pool_exhaustion">Chaos: DB Pool Exhaustion (SEV-1)</option>
+              <option value="redis_latency_spike">Chaos: Redis Eviction Spike (SEV-2)</option>
+              <option value="payment_gateway_502">Chaos: Payment Gateway 502 (SEV-1)</option>
+              <option value="cpu_throttling">Chaos: Checkout CPU Throttling (SEV-2)</option>
+              <option value="recover_all">Restore Healthy Baseline</option>
+            </select>
+
+            <button
+              type="button"
+              [disabled]="busy()"
+              (click)="triggerChaos()"
+              class="px-3.5 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] disabled:opacity-60 cursor-pointer"
+            >
+              {{ busy() ? 'Applying...' : 'Execute Scenario' }}
+            </button>
+
+            @if ((topology()?.overall_status ?? 'HEALTHY') !== 'HEALTHY') {
+              <button
+                type="button"
+                [disabled]="busy()"
+                (click)="quickRecover()"
+                class="px-3 py-1.5 rounded text-xs font-semibold border border-[#157f56] bg-[#ecfdf5] text-[#157f56] hover:bg-[#d1fae5] cursor-pointer"
+              >
+                Restore Baseline
+              </button>
+            }
+
+            <a
+              href="/api/v1/export/incidents.csv"
+              class="px-2.5 py-1.5 rounded text-xs font-semibold border border-[#d0d1cc] bg-[#ffffff] hover:border-[#18191b] text-[#18191b] cursor-pointer"
+            >
+              Export CSV
+            </a>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <select
-            [(ngModel)]="selectedScenario"
-            aria-label="Chaos fault scenario"
-            class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5 text-xs font-semibold text-[#f3f5f7] cursor-pointer"
-          >
-            <option value="db_pool_exhaustion">Chaos: DB Pool Exhaustion (SEV-1)</option>
-            <option value="redis_latency_spike">Chaos: Redis Eviction Spike (SEV-2)</option>
-            <option value="payment_gateway_502">Chaos: Payment Gateway 502 (SEV-1)</option>
-            <option value="cpu_throttling">Chaos: Checkout CPU Throttling (SEV-2)</option>
-            <option value="recover_all">Recover Baseline (Healthy)</option>
-          </select>
+        <!-- Tactile Quick Fault Pills -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e4e4e0]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-mono-num uppercase text-[#55585e] mr-1">Simulate:</span>
+            @for (opt of scenarioOptions; track opt.id) {
+              <button
+                type="button"
+                (click)="selectAndRun(opt.id)"
+                class="px-2.5 py-1 rounded text-xs font-medium border transition-colors cursor-pointer"
+                [class]="
+                  (topology()?.active_chaos_scenario ?? 'healthy') === (opt.id === 'recover_all' ? 'healthy' : opt.id)
+                    ? 'bg-[#18191b] text-[#ffffff] border-[#18191b]'
+                    : 'bg-[#f8f8f6] text-[#18191b] border-[#d0d1cc] hover:border-[#c2501b]'
+                "
+              >
+                {{ opt.label }}
+              </button>
+            }
+          </div>
 
-          <button
-            type="button"
-            (click)="triggerChaos()"
-            class="px-3 py-1.5 rounded text-xs font-bold bg-[#f59e0b] text-[#090b0e] hover:bg-[#fbbf24] cursor-pointer"
-          >
-            Execute Scenario
-          </button>
-
-          <a
-            href="/api/v1/export/incidents.csv"
-            class="px-2.5 py-1.5 rounded text-xs font-semibold border border-[#242d3a] bg-[#161c24] hover:border-[#94a3b8] text-[#f3f5f7] cursor-pointer"
-          >
-            Export CSV
-          </a>
+          @if (openIncidents().length > 0) {
+            <button
+              type="button"
+              (click)="openCommander(openIncidents()[0].id)"
+              class="px-3 py-1 rounded text-xs font-semibold bg-[#18191b] text-[#ffffff] hover:bg-[#323438] cursor-pointer"
+            >
+              Triage Active #{{ openIncidents()[0].id }} in AI Commander &rarr;
+            </button>
+          }
         </div>
       </section>
 
       @if (feedbackMessage()) {
-        <div class="bg-[#161c24] border border-[#f59e0b] text-[#fde68a] px-3 py-2 rounded text-xs font-mono-num">
+        <div
+          class="px-3.5 py-2.5 rounded text-xs font-mono-num border"
+          [class]="
+            feedbackIsError()
+              ? 'bg-[#fef2f2] border-[#fecaca] text-[#c81e1e]'
+              : 'bg-[#ecfdf5] border-[#a7f3d0] text-[#157f56]'
+          "
+        >
           {{ feedbackMessage() }}
+        </div>
+      } @else if ((topology()?.overall_status ?? 'HEALTHY') === 'HEALTHY') {
+        <div class="bg-[#ffffff] border border-[#d0d1cc] px-4 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-[#18191b]">
+            <strong class="text-[#157f56]">Nominal Cluster Baseline:</strong> All 6 microservices are operating within SLO latency budgets. Inject any chaos fault above to generate live OTel cascades and summon AI Commander.
+          </span>
+          <span class="font-mono-num text-[#55585e]">{{ openIncidents().length }} Open · {{ resolvedIncidents().length }} Archive</span>
         </div>
       }
 
-      <!-- Asymmetric SRE Split: Topology + Latency Chart (7 cols) & Live Incident Queue (5 cols) -->
+      <!-- Asymmetric 7/5 Engineering Grid -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <section class="xl:col-span-7 space-y-4">
-          <div class="bg-[#101419] border border-[#242d3a] rounded p-3 space-y-3">
+          <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h1 class="text-base font-bold text-[#f3f5f7]">
-                Service Dependency Topology · Focus: {{ selectedService() }}
-              </h1>
-              <span class="text-xs font-mono-num text-[#94a3b8]">Click any microservice node</span>
+              <div>
+                <h1 class="text-base font-semibold text-[#18191b]">
+                  Service Dependency Topology · Focus: {{ selectedService() }}
+                </h1>
+                <p class="text-xs text-[#55585e]">Click any microservice node to inspect real-time p50/p99 latency and error budget burn</p>
+              </div>
+              <span class="text-xs font-mono-num px-2 py-0.5 rounded bg-[#e4e4e0] text-[#18191b]">
+                {{ selectedNode()?.layer?.toUpperCase() ?? 'MESH' }}
+              </span>
             </div>
 
             <app-topology-canvas
@@ -94,89 +161,99 @@ import { TopologyCanvasComponent } from '../shared/topology-canvas.component';
 
             @if (selectedNode(); as n) {
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-mono-num pt-1">
-                <div class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5">
-                  <span class="text-[#94a3b8] block text-[10px]">RPS</span>
-                  <strong class="text-[#f3f5f7]">{{ n.rps.toFixed(0) }}/s</strong>
+                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
+                  <span class="text-[#55585e] block text-[10px]">THROUGHPUT</span>
+                  <strong class="text-[#18191b]">{{ n.rps.toFixed(0) }} rps</strong>
                 </div>
-                <div class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5">
-                  <span class="text-[#94a3b8] block text-[10px]">P50</span>
-                  <strong class="text-[#f3f5f7]">{{ n.p50_ms }}ms</strong>
+                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
+                  <span class="text-[#55585e] block text-[10px]">P50 MEDIAN</span>
+                  <strong class="text-[#18191b]">{{ n.p50_ms }}ms</strong>
                 </div>
-                <div class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5">
-                  <span class="text-[#94a3b8] block text-[10px]">P99</span>
-                  <strong [class]="n.status === 'CRITICAL' ? 'text-[#ef4444]' : 'text-[#f3f5f7]'">
+                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
+                  <span class="text-[#55585e] block text-[10px]">P99 TAIL</span>
+                  <strong [class]="n.status === 'CRITICAL' ? 'text-[#c81e1e]' : 'text-[#18191b]'">
                     {{ n.p99_ms }}ms
                   </strong>
                 </div>
-                <div class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5">
-                  <span class="text-[#94a3b8] block text-[10px]">ERR %</span>
-                  <strong [class]="n.error_rate_pct >= 1 ? 'text-[#ef4444]' : 'text-[#10b981]'">
+                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
+                  <span class="text-[#55585e] block text-[10px]">ERROR RATE</span>
+                  <strong [class]="n.error_rate_pct >= 1 ? 'text-[#c81e1e]' : 'text-[#157f56]'">
                     {{ n.error_rate_pct.toFixed(2) }}%
                   </strong>
                 </div>
-                <div class="bg-[#161c24] border border-[#242d3a] rounded px-2.5 py-1.5">
-                  <span class="text-[#94a3b8] block text-[10px]">SATURATION</span>
-                  <strong class="text-[#f59e0b]">{{ n.saturation_pct.toFixed(0) }}%</strong>
+                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
+                  <span class="text-[#55585e] block text-[10px]">SATURATION</span>
+                  <strong class="text-[#b45309]">{{ n.saturation_pct.toFixed(0) }}%</strong>
                 </div>
               </div>
             }
           </div>
 
-          <div class="bg-[#101419] border border-[#242d3a] rounded p-3">
-            <div class="flex items-center justify-between mb-1">
-              <h2 class="text-sm font-bold text-[#f3f5f7]">
+          <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h2 class="text-sm font-semibold text-[#18191b]">
                 12-Minute Tail Latency (p99 ms) &amp; Error Cascade
               </h2>
-              <span class="text-xs font-mono-num text-[#94a3b8]">Scenario: {{ topology()?.active_chaos_scenario }}</span>
+              <span class="text-xs font-mono-num text-[#55585e]">Window: {{ topology()?.active_chaos_scenario }}</span>
             </div>
-            <app-echart-panel [option]="latencyChartOption()" [height]="215" />
+            <app-echart-panel [option]="latencyChartOption()" [height]="225" />
           </div>
         </section>
 
-        <!-- Active & Historical Incidents Queue -->
-        <section class="xl:col-span-5 bg-[#101419] border border-[#242d3a] rounded overflow-hidden">
-          <div class="px-3 py-2.5 border-b border-[#242d3a] bg-[#161c24] flex items-center justify-between">
-            <h2 class="text-sm font-bold text-[#f3f5f7]">Incident Queue (PostgreSQL)</h2>
-            <span class="text-xs font-mono-num text-[#94a3b8]">{{ incidents().length }} tracked</span>
+        <!-- Incident Ledger (PostgreSQL) -->
+        <section class="xl:col-span-5 bg-[#ffffff] border border-[#d0d1cc] rounded overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#d0d1cc] bg-[#e4e4e0] flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-[#18191b]">Incident Queue (PostgreSQL)</h2>
+            <span class="text-xs font-mono-num text-[#55585e]">{{ incidents().length }} tracked</span>
           </div>
 
-          <div class="p-3 space-y-2.5 max-h-[600px] overflow-y-auto">
+          <div class="p-3.5 space-y-3 max-h-[660px] overflow-y-auto">
+            @if (openIncidents().length === 0) {
+              <div class="bg-[#ecfdf5] border border-[#a7f3d0] rounded p-3 text-xs text-[#157f56]">
+                <strong>No Open Incidents.</strong> Inject a chaos scenario to create an active SEV-1/SEV-2 incident, or open any resolved case below in AI Commander to inspect historical traces and postmortems.
+              </div>
+            }
+
             @for (inc of incidents(); track inc.id) {
-              <div class="bg-[#161c24] border border-[#242d3a] rounded p-3 space-y-2">
+              <div
+                class="rounded p-3.5 space-y-2 border transition-colors"
+                [class]="inc.status === 'OPEN' ? 'bg-[#fffbfb] border-[#fca5a5]' : 'bg-[#f8f8f6] border-[#d0d1cc]'"
+              >
                 <div class="flex items-start justify-between gap-2">
-                  <div class="text-xs font-bold text-[#f3f5f7]">#{{ inc.id }} · {{ inc.title }}</div>
+                  <div class="text-xs font-semibold text-[#18191b]">#{{ inc.id }} · {{ inc.title }}</div>
                   <span
-                    class="px-2 py-0.5 rounded text-[10px] font-mono-num font-bold shrink-0 border"
+                    class="px-2 py-0.5 rounded text-[10px] font-mono-num font-semibold shrink-0 border"
                     [class]="statusBadgeClass(inc.status)"
                   >
                     {{ inc.severity }} · {{ inc.status }}
                   </span>
                 </div>
 
-                <div class="text-[11px] font-mono-num text-[#94a3b8]">
-                  Root: {{ inc.rootService }}
+                <div class="text-[11px] font-mono-num text-[#55585e]">
+                  Root: <span class="text-[#18191b] font-medium">{{ inc.rootService }}</span>
                   @if (inc.mttrSeconds !== null) {
                     · MTTR {{ inc.mttrSeconds }}s
                   }
                 </div>
 
                 @if (inc.summary) {
-                  <p class="text-xs text-[#cbd5e1]">{{ inc.summary }}</p>
+                  <p class="text-xs text-[#3b3e45]">{{ inc.summary }}</p>
                 }
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     (click)="openCommander(inc.id)"
-                    class="px-2.5 py-1 rounded text-[11px] font-bold bg-[#f59e0b] text-[#090b0e] hover:bg-[#fbbf24] cursor-pointer"
+                    class="px-3 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] cursor-pointer"
                   >
                     Summon AI Commander
                   </button>
                   @if (inc.status !== 'RESOLVED') {
                     <button
                       type="button"
+                      [disabled]="busy()"
                       (click)="resolveIncident(inc.id)"
-                      class="px-2.5 py-1 rounded text-[11px] font-semibold border border-[#10b981] text-[#10b981] hover:bg-[#064e3b] cursor-pointer"
+                      class="px-2.5 py-1.5 rounded text-xs font-semibold border border-[#157f56] bg-[#ffffff] text-[#157f56] hover:bg-[#ecfdf5] cursor-pointer"
                     >
                       Resolve Incident
                     </button>
@@ -194,14 +271,27 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
   readonly api = inject(OpsApiService);
   private readonly router = inject(Router);
 
+  readonly scenarioOptions: ChaosOption[] = [
+    { id: 'recover_all', label: 'Healthy Baseline' },
+    { id: 'db_pool_exhaustion', label: 'DB Pool Saturation' },
+    { id: 'redis_latency_spike', label: 'Redis Stall' },
+    { id: 'payment_gateway_502', label: 'Payment 502' },
+    { id: 'cpu_throttling', label: 'CPU Throttling' },
+  ];
+
   readonly topology = signal<TopologySnapshotResponse | null>(null);
   readonly incidents = signal<IncidentView[]>([]);
   readonly selectedService = signal<string>('postgres-primary');
   readonly sseLive = signal<boolean>(true);
+  readonly busy = signal<boolean>(false);
   readonly feedbackMessage = signal<string | null>(null);
+  readonly feedbackIsError = signal<boolean>(false);
 
   selectedScenario = 'db_pool_exhaustion';
   private es: EventSource | null = null;
+
+  readonly openIncidents = computed(() => this.incidents().filter((i) => i.status !== 'RESOLVED'));
+  readonly resolvedIncidents = computed(() => this.incidents().filter((i) => i.status === 'RESOLVED'));
 
   readonly selectedNode = computed(() => {
     const topo = this.topology();
@@ -214,30 +304,35 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
     if (ts.length === 0) return { series: [] };
     return {
       animation: false,
-      backgroundColor: '#101419',
-      tooltip: { trigger: 'axis' },
+      backgroundColor: '#ffffff',
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#18191b',
+        borderColor: '#18191b',
+        textStyle: { color: '#f8f8f6', fontSize: 11 },
+      },
       legend: {
         top: 0,
         type: 'scroll',
-        pageTextStyle: { color: '#94a3b8' },
-        textStyle: { color: '#94a3b8', fontSize: 11 },
+        textStyle: { color: '#55585e', fontSize: 11 },
       },
-      grid: { left: 46, right: 44, top: 38, bottom: 24 },
+      grid: { left: 48, right: 46, top: 36, bottom: 24 },
       xAxis: {
         type: 'category',
         data: ts.map((t) => t.minute_label),
-        axisLabel: { color: '#94a3b8', fontSize: 10 },
+        axisLine: { lineStyle: { color: '#d0d1cc' } },
+        axisLabel: { color: '#55585e', fontSize: 10 },
       },
       yAxis: [
         {
           type: 'value',
-          splitLine: { lineStyle: { color: '#1e293b' } },
-          axisLabel: { color: '#94a3b8', fontSize: 10, formatter: '{value}ms' },
+          splitLine: { lineStyle: { color: '#eeeeec' } },
+          axisLabel: { color: '#55585e', fontSize: 10, formatter: '{value}ms' },
         },
         {
           type: 'value',
           splitLine: { show: false },
-          axisLabel: { color: '#ef4444', fontSize: 10, formatter: '{value}%' },
+          axisLabel: { color: '#c81e1e', fontSize: 10, formatter: '{value}%' },
         },
       ],
       series: [
@@ -245,14 +340,16 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
           name: 'api-gateway p99',
           type: 'line',
           showSymbol: false,
-          lineStyle: { width: 2, color: '#f59e0b' },
+          lineStyle: { width: 2.2, color: '#c2501b' },
+          itemStyle: { color: '#c2501b' },
           data: ts.map((t) => t.gateway_p99_ms),
         },
         {
           name: 'checkout-api p99',
           type: 'line',
           showSymbol: false,
-          lineStyle: { width: 2, color: '#10b981' },
+          lineStyle: { width: 2.2, color: '#157f56' },
+          itemStyle: { color: '#157f56' },
           data: ts.map((t) => t.checkout_p99_ms),
         },
         {
@@ -260,7 +357,8 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
           type: 'line',
           yAxisIndex: 1,
           showSymbol: false,
-          lineStyle: { width: 1.8, type: 'dashed', color: '#ef4444' },
+          lineStyle: { width: 1.8, type: 'dashed', color: '#c81e1e' },
+          itemStyle: { color: '#c81e1e' },
           data: ts.map((t) => t.error_rate_pct),
         },
       ],
@@ -277,9 +375,14 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
   }
 
   private async loadInitial(): Promise<void> {
-    const [topo, incs] = await Promise.all([this.api.getTopology(), this.api.listIncidents()]);
-    this.topology.set(topo);
-    this.incidents.set(incs);
+    try {
+      const [topo, incs] = await Promise.all([this.api.getTopology(), this.api.listIncidents()]);
+      this.topology.set(topo);
+      this.incidents.set(incs);
+    } catch {
+      this.feedbackIsError.set(true);
+      this.feedbackMessage.set('Unable to fetch initial telemetry snapshot. Retrying via SSE stream...');
+    }
   }
 
   private startSse(): void {
@@ -294,6 +397,7 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
       this.es = null;
     }
     this.sseLive.set(false);
+    this.api.sseConnectionState.set('PAUSED');
   }
 
   toggleSse(): void {
@@ -301,27 +405,53 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
     else this.startSse();
   }
 
+  async selectAndRun(scenarioId: string): Promise<void> {
+    this.selectedScenario = scenarioId;
+    await this.triggerChaos();
+  }
+
+  async quickRecover(): Promise<void> {
+    this.selectedScenario = 'recover_all';
+    await this.triggerChaos();
+  }
+
   async triggerChaos(): Promise<void> {
-    if (!this.api.demoToken()) {
-      await this.api.ensureDemoAuth();
-    }
-    const res = await this.api.injectChaos(this.selectedScenario);
-    this.feedbackMessage.set(
-      `Executed ${res.engineResult.scenario}: ${res.engineResult.suggested_incident_title} (${res.engineResult.generated_spans} OTel spans added)`,
-    );
-    await this.loadInitial();
-    if (res.engineResult.target_service) {
-      this.selectedService.set(res.engineResult.target_service);
+    this.busy.set(true);
+    this.feedbackIsError.set(false);
+    try {
+      const res = await this.api.injectChaos(this.selectedScenario);
+      this.feedbackMessage.set(
+        this.selectedScenario === 'recover_all'
+          ? 'Restored nominal healthy cluster baseline and closed active chaos incidents.'
+          : `Executed ${res.engineResult.scenario}: ${res.engineResult.suggested_incident_title} (${res.engineResult.generated_spans} OTel spans indexed).`,
+      );
+      await this.loadInitial();
+      if (res.engineResult.target_service) {
+        this.selectedService.set(res.engineResult.target_service);
+      }
+    } catch (err: unknown) {
+      this.feedbackIsError.set(true);
+      this.feedbackMessage.set(
+        `Failed to apply scenario: ${(err as { message?: string })?.message ?? 'Check backend connectivity.'}`,
+      );
+    } finally {
+      this.busy.set(false);
     }
   }
 
   async resolveIncident(id: number): Promise<void> {
-    if (!this.api.demoToken()) {
-      await this.api.ensureDemoAuth();
+    this.busy.set(true);
+    this.feedbackIsError.set(false);
+    try {
+      await this.api.updateIncidentStatus(id, 'RESOLVED', 'Resolved from SRE Mesh Control Deck');
+      this.feedbackMessage.set(`Incident #${id} marked RESOLVED and MTTR recorded in PostgreSQL.`);
+      this.incidents.set(await this.api.listIncidents());
+    } catch (err: unknown) {
+      this.feedbackIsError.set(true);
+      this.feedbackMessage.set(`Could not update incident #${id}: ${(err as { message?: string })?.message ?? 'Error'}`);
+    } finally {
+      this.busy.set(false);
     }
-    await this.api.updateIncidentStatus(id, 'RESOLVED', 'Resolved from SRE War-Room');
-    this.feedbackMessage.set(`Incident #${id} marked RESOLVED.`);
-    this.incidents.set(await this.api.listIncidents());
   }
 
   openCommander(id: number): void {
@@ -329,14 +459,14 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
   }
 
   overallBadgeClass(st: string): string {
-    if (st === 'CRITICAL') return 'bg-[#450a0a] text-[#fca5a5] border-[#ef4444]';
-    if (st === 'DEGRADED') return 'bg-[#451a03] text-[#fcd34d] border-[#f59e0b]';
-    return 'bg-[#064e3b] text-[#6ee7b7] border-[#10b981]';
+    if (st === 'CRITICAL') return 'bg-[#fef2f2] text-[#c81e1e] border-[#fecaca]';
+    if (st === 'DEGRADED') return 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]';
+    return 'bg-[#ecfdf5] text-[#157f56] border-[#a7f3d0]';
   }
 
   statusBadgeClass(st: string): string {
-    if (st === 'OPEN') return 'bg-[#450a0a] text-[#fca5a5] border-[#ef4444]';
-    if (st === 'MITIGATED') return 'bg-[#451a03] text-[#fcd34d] border-[#f59e0b]';
-    return 'bg-[#064e3b] text-[#6ee7b7] border-[#10b981]';
+    if (st === 'OPEN') return 'bg-[#fef2f2] text-[#c81e1e] border-[#fecaca]';
+    if (st === 'MITIGATED') return 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]';
+    return 'bg-[#ecfdf5] text-[#157f56] border-[#a7f3d0]';
   }
 }

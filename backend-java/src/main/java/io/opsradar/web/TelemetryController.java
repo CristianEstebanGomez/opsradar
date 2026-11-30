@@ -6,6 +6,7 @@ import io.opsradar.dto.ApiDtos.SloDefinitionView;
 import io.opsradar.dto.ApiDtos.SqlQueryInput;
 import io.opsradar.dto.EngineDtos.OtlpSpanIngestResponse;
 import io.opsradar.dto.EngineDtos.SqlLogQueryResponse;
+import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
 import io.opsradar.dto.EngineDtos.TopologySnapshotResponse;
 import io.opsradar.dto.EngineDtos.TraceListResponse;
 import io.opsradar.service.IncidentService;
@@ -46,17 +47,17 @@ public class TelemetryController {
 
     @GetMapping(value = "/stream/radar", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamRadar() {
-        SseEmitter emitter = new SseEmitter(120_000L);
+        SseEmitter emitter = new SseEmitter(0L);
         var task = radarExecutor.scheduleAtFixedRate(() -> {
             try {
                 TopologySnapshotResponse snap = engineClient.getTopology();
                 emitter.send(SseEmitter.event().name("radar-tick").data(snap, MediaType.APPLICATION_JSON));
             } catch (IOException ex) {
-                emitter.completeWithError(ex);
+                emitter.complete();
             } catch (Exception ex) {
                 emitter.complete();
             }
-        }, 0, 1800, TimeUnit.MILLISECONDS);
+        }, 0, 2000, TimeUnit.MILLISECONDS);
 
         emitter.onCompletion(() -> task.cancel(true));
         emitter.onTimeout(() -> {
@@ -78,6 +79,11 @@ public class TelemetryController {
     @PostMapping("/logs/sql")
     public SqlLogQueryResponse queryLogsSql(@Valid @RequestBody SqlQueryInput input) {
         return engineClient.queryLogsSql(input.sql());
+    }
+
+    @PostMapping("/logs/sql/verify")
+    public SqlVerifyResponse verifyLogsSql(@Valid @RequestBody SqlQueryInput input) {
+        return engineClient.verifyLogsSql(input.sql());
     }
 
     @GetMapping("/slos")

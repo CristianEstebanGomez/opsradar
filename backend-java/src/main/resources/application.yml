@@ -31,8 +31,8 @@ opsradar:
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
     read-per-minute: ${RATE_LIMIT_READ_PER_MIN:3000}
-    compute-per-minute: ${RATE_LIMIT_COMPUTE_PER_MIN:30}
-    write-per-minute: ${RATE_LIMIT_WRITE_PER_MIN:45}
+    compute-per-minute: ${RATE_LIMIT_COMPUTE_PER_MIN:120}
+    write-per-minute: ${RATE_LIMIT_WRITE_PER_MIN:90}
 
 management:
   endpoints:

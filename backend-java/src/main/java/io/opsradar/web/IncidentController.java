@@ -65,6 +65,7 @@ public class IncidentController {
             @RequestBody(required = false) AnalyzeByokInput input
     ) {
         IncidentEntity inc = incidentService.getRequiredIncident(id);
+        String question = input == null ? null : input.question();
         AnalyzeIncidentResponse res = engineClient.analyzeIncident(
                 inc.getId(),
                 inc.getTitle(),
@@ -72,15 +73,15 @@ public class IncidentController {
                 inc.getSeverity(),
                 inc.getSummary(),
                 byokKey,
-                input == null ? null : input.byokModel()
+                input == null ? null : input.byokModel(),
+                question
         );
-        incidentService.addTimeline(
-                id,
-                auth.getName(),
-                "AI_RCA_GENERATED",
-                "AI Commander (" + res.source() + ", confidence=" + res.confidencePct() + "%) isolated root cause on `"
-                        + res.rootCauseService() + "`."
-        );
+        String evType = (question != null && !question.isBlank()) ? "AI_COMMANDER_QUERY" : "AI_RCA_GENERATED";
+        String evMsg = (question != null && !question.isBlank())
+                ? "AI Commander answered prompt \"" + question.trim() + "\" on `" + res.rootCauseService() + "`."
+                : "AI Commander (" + res.source() + ", confidence=" + res.confidencePct()
+                        + "%) isolated root cause on `" + res.rootCauseService() + "`.";
+        incidentService.addTimeline(id, auth.getName(), evType, evMsg);
         return res;
     }
 

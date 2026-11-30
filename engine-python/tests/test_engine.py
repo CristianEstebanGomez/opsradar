@@ -39,9 +39,16 @@ def test_sql_sandbox_blocks_injections_and_allows_select() -> None:
     ]:
         bad = client.post("/logs/sql", json={"sql": bad_sql})
         assert bad.status_code == 400
+        chk = client.post("/logs/sql/verify", json={"sql": bad_sql})
+        assert chk.status_code == 200
+        assert chk.json()["allowed"] is False
 
 
 def test_ai_commander_rca_otlp_ingest_and_csv_sanitization() -> None:
+    redis_traces = client.get("/traces?service=redis-cache")
+    assert redis_traces.status_code == 200
+    assert any(sp["service"] == "redis-cache" for sp in redis_traces.json()["waterfall_spans"])
+
     otlp = client.post(
         "/ingest/span",
         json={
@@ -63,11 +70,14 @@ def test_ai_commander_rca_otlp_ingest_and_csv_sanitization() -> None:
             "target_service": "postgres-primary",
             "severity": "SEV-1",
             "description": "Pool saturation test",
+            "question": "Draft customer status update",
         },
     )
     assert rca.status_code == 200
     assert rca.json()["root_cause_service"] == "postgres-primary"
     assert len(rca.json()["recommended_mitigations"]) >= 2
+    assert "STATUS UPDATE DRAFT" in rca.json()["answer"]
+    assert "otel_spans" in rca.json()["suggested_sql"]
 
     assert sanitize_csv_cell("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")"
     assert sanitize_csv_cell("+SUM(A1)") == "'+SUM(A1)"

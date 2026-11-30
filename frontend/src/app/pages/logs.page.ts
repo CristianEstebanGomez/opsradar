@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { OpsApiService } from '../core/ops-api.service';
-import { SqlLogQueryResponse } from '../core/models';
+import { SqlLogQueryResponse, SqlVerifyResponse } from '../core/models';
 
 @Component({
   selector: 'app-logs-page',
@@ -10,11 +11,11 @@ import { SqlLogQueryResponse } from '../core/models';
   imports: [CommonModule, FormsModule],
   template: `
     <div class="space-y-4">
-      <section class="bg-[#101419] border border-[#242d3a] rounded p-4 space-y-3">
+      <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 class="text-lg font-bold text-[#f3f5f7]">Zero-Trust DuckDB LogQL &amp; OTel Span Studio</h1>
-            <p class="text-xs text-[#94a3b8]">
+            <h1 class="text-lg font-semibold text-[#18191b]">Zero-Trust DuckDB LogQL &amp; OTel Span Studio</h1>
+            <p class="text-xs text-[#55585e]">
               sqlglot AST allowlisted SELECT over otel_spans &amp; structured_logs · External I/O locked &amp; 3s timeout
             </p>
           </div>
@@ -23,30 +24,30 @@ import { SqlLogQueryResponse } from '../core/models';
             <button
               type="button"
               (click)="applyPreset('errors')"
-              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#161c24] border border-[#242d3a] hover:border-[#f59e0b] text-[#f3f5f7] cursor-pointer"
+              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#f8f8f6] border border-[#d0d1cc] hover:border-[#c2501b] text-[#18191b] cursor-pointer"
             >
               5xx Root Spans
             </button>
             <button
               type="button"
               (click)="applyPreset('p99')"
-              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#161c24] border border-[#242d3a] hover:border-[#f59e0b] text-[#f3f5f7] cursor-pointer"
+              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#f8f8f6] border border-[#d0d1cc] hover:border-[#c2501b] text-[#18191b] cursor-pointer"
             >
               Avg Latency by Service
             </button>
             <button
               type="button"
               (click)="applyPreset('logs')"
-              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#161c24] border border-[#242d3a] hover:border-[#f59e0b] text-[#f3f5f7] cursor-pointer"
+              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#f8f8f6] border border-[#d0d1cc] hover:border-[#c2501b] text-[#18191b] cursor-pointer"
             >
               Recent Error Logs
             </button>
             <button
               type="button"
               (click)="testInjectionGuard()"
-              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#450a0a] border border-[#ef4444] text-[#fca5a5] hover:bg-[#7f1d1d] cursor-pointer"
+              class="px-2.5 py-1 rounded text-xs font-semibold bg-[#18191b] text-[#ffffff] hover:bg-[#33363b] cursor-pointer"
             >
-              Test Injection Block
+              Verify SQL Injection Guard
             </button>
           </div>
         </div>
@@ -55,39 +56,79 @@ import { SqlLogQueryResponse } from '../core/models';
           rows="3"
           [(ngModel)]="sqlInput"
           aria-label="DuckDB Log SQL Editor"
-          class="w-full bg-[#090b0e] border border-[#242d3a] rounded p-3 font-mono-num text-xs text-[#f3f5f7]"
+          class="w-full bg-[#f8f8f6] border border-[#d0d1cc] rounded p-3 font-mono-num text-xs text-[#18191b]"
         ></textarea>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-mono-num text-[#94a3b8]">
-            Approved views: otel_spans, structured_logs · LIMIT clamped &lt;= 200
-          </span>
-          <button
-            type="button"
-            (click)="executeSql()"
-            class="px-4 py-1.5 rounded text-xs font-bold bg-[#f59e0b] text-[#090b0e] hover:bg-[#fbbf24] cursor-pointer"
-          >
-            Execute Read-Only SQL
-          </button>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono-num text-[#55585e]">
+            <span>Views:</span>
+            <button
+              type="button"
+              (click)="applyPreset('errors')"
+              class="px-2 py-0.5 rounded bg-[#e4e4e0] text-[#18191b] cursor-pointer"
+            >
+              otel_spans
+            </button>
+            <button
+              type="button"
+              (click)="applyPreset('logs')"
+              class="px-2 py-0.5 rounded bg-[#e4e4e0] text-[#18191b] cursor-pointer"
+            >
+              structured_logs
+            </button>
+            <span>· LIMIT clamped &lt;= 200</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (result()) {
+              <button
+                type="button"
+                (click)="exportResultCsv()"
+                class="px-3 py-1.5 rounded text-xs font-semibold border border-[#d0d1cc] bg-[#ffffff] hover:border-[#18191b] text-[#18191b] cursor-pointer"
+              >
+                Export Table CSV
+              </button>
+            }
+            <button
+              type="button"
+              (click)="executeSql()"
+              class="px-4 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] cursor-pointer"
+            >
+              Execute Read-Only SQL
+            </button>
+          </div>
         </div>
 
+        @if (guardReport(); as gr) {
+          <div
+            class="px-3.5 py-2.5 rounded text-xs font-mono-num border"
+            [class]="
+              gr.allowed
+                ? 'bg-[#ecfdf5] border-[#a7f3d0] text-[#157f56]'
+                : 'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
+            "
+          >
+            <strong>AST Sandbox Verifier ({{ gr.allowed ? 'ALLOWED' : 'BLOCKED SAFELY' }}):</strong> {{ gr.reason }}
+          </div>
+        }
+
         @if (errorBanner()) {
-          <div class="bg-[#450a0a] border border-[#ef4444] text-[#fca5a5] px-3 py-2 rounded text-xs font-mono-num">
+          <div class="bg-[#fef2f2] border border-[#fecaca] text-[#c81e1e] px-3.5 py-2.5 rounded text-xs font-mono-num">
             {{ errorBanner() }}
           </div>
         }
       </section>
 
       @if (result(); as res) {
-        <section class="bg-[#101419] border border-[#242d3a] rounded overflow-hidden">
-          <div class="px-3 py-2 bg-[#161c24] border-b border-[#242d3a] flex items-center justify-between text-xs font-mono-num">
-            <span class="text-[#10b981] font-bold">{{ res.row_count }} row(s) returned</span>
-            <span class="text-[#94a3b8]">DuckDB {{ res.query_ms }}ms</span>
+        <section class="bg-[#ffffff] border border-[#d0d1cc] rounded overflow-hidden">
+          <div class="px-4 py-2.5 bg-[#e4e4e0] border-b border-[#d0d1cc] flex items-center justify-between text-xs font-mono-num">
+            <span class="text-[#157f56] font-semibold">{{ res.row_count }} row(s) returned</span>
+            <span class="text-[#55585e]">DuckDB {{ res.query_ms }}ms</span>
           </div>
-          <div class="overflow-x-auto max-h-[420px]">
+          <div class="overflow-x-auto max-h-[450px]">
             <table class="w-full text-left border-collapse text-xs font-mono-num">
               <thead>
-                <tr class="bg-[#090b0e] border-b border-[#242d3a] text-[#94a3b8]">
+                <tr class="bg-[#f8f8f6] border-b border-[#d0d1cc] text-[#55585e]">
                   @for (c of res.columns; track c) {
                     <th class="py-2 px-3">{{ c }}</th>
                   }
@@ -95,9 +136,9 @@ import { SqlLogQueryResponse } from '../core/models';
               </thead>
               <tbody>
                 @for (row of res.rows; track $index) {
-                  <tr class="border-b border-[#161c24] hover:bg-[#161c24]">
+                  <tr class="border-b border-[#eeeeec] hover:bg-[#f8f8f6]">
                     @for (c of res.columns; track c) {
-                      <td class="py-1.5 px-3 text-[#e2e8f0] max-w-[340px] truncate">{{ row[c] }}</td>
+                      <td class="py-2 px-3 text-[#18191b] max-w-[360px] truncate">{{ row[c] }}</td>
                     }
                   </tr>
                 }
@@ -111,17 +152,24 @@ import { SqlLogQueryResponse } from '../core/models';
 })
 export class LogsPageComponent implements OnInit {
   private readonly api = inject(OpsApiService);
+  private readonly route = inject(ActivatedRoute);
 
   sqlInput =
     "SELECT trace_id, service, operation, duration_ms, status_code, error_message FROM otel_spans WHERE status = 'ERROR' ORDER BY duration_ms DESC LIMIT 20";
   readonly result = signal<SqlLogQueryResponse | null>(null);
+  readonly guardReport = signal<SqlVerifyResponse | null>(null);
   readonly errorBanner = signal<string | null>(null);
 
   ngOnInit(): void {
+    const qSql = this.route.snapshot.queryParamMap.get('sql');
+    if (qSql && qSql.trim().length >= 8) {
+      this.sqlInput = qSql.trim();
+    }
     void this.executeSql();
   }
 
   applyPreset(kind: 'errors' | 'p99' | 'logs'): void {
+    this.guardReport.set(null);
     if (kind === 'errors') {
       this.sqlInput =
         "SELECT trace_id, service, operation, duration_ms, status_code, error_message FROM otel_spans WHERE status = 'ERROR' ORDER BY duration_ms DESC LIMIT 20";
@@ -136,17 +184,48 @@ export class LogsPageComponent implements OnInit {
   }
 
   async testInjectionGuard(): Promise<void> {
+    this.errorBanner.set(null);
     this.sqlInput = "SELECT * FROM read_text('/etc/passwd')";
-    await this.executeSql();
+    try {
+      const verdict = await this.api.verifyLogsSql(this.sqlInput);
+      this.guardReport.set(verdict);
+    } catch (err: unknown) {
+      this.errorBanner.set('AST Verifier check failed: ' + ((err as { message?: string })?.message ?? 'Error'));
+    }
   }
 
   async executeSql(): Promise<void> {
     this.errorBanner.set(null);
+    this.guardReport.set(null);
     try {
       const res = await this.api.queryLogsSql(this.sqlInput);
       this.result.set(res);
     } catch (err: unknown) {
-      this.errorBanner.set('Blocked by AST/DuckDB Sandbox (HTTP 400): ' + JSON.stringify((err as { error?: unknown })?.error ?? 'Disallowed SQL'));
+      this.errorBanner.set(
+        'Query rejected by DuckDB/sqlglot AST sandbox: ' +
+          JSON.stringify((err as { error?: unknown })?.error ?? 'Disallowed SQL'),
+      );
     }
+  }
+
+  exportResultCsv(): void {
+    const res = this.result();
+    if (!res || res.rows.length === 0) return;
+    const esc = (v: unknown) => {
+      let s = v === null || v === undefined ? '' : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replaceAll('"', '""') + '"';
+    };
+    const lines = [
+      res.columns.map(esc).join(','),
+      ...res.rows.map((row) => res.columns.map((c) => esc(row[c])).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'opsradar_logql_export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }

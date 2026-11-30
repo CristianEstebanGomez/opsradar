@@ -104,12 +104,19 @@ class SqlLogQueryResponse(BaseModel):
     query_ms: float
 
 
+class SqlVerifyResponse(BaseModel):
+    allowed: bool
+    reason: str
+    sanitized_sql: str | None = None
+
+
 class AnalyzeIncidentRequest(BaseModel):
     incident_id: int = 1
     title: str
     target_service: str = "postgres-primary"
     severity: str = "SEV-1"
     description: str = ""
+    question: str | None = Field(default=None, max_length=500)
     byok_api_key: str | None = None
     byok_model: str | None = None
 
@@ -130,6 +137,9 @@ class AnalyzeIncidentResponse(BaseModel):
     confidence_pct: int
     source: Literal["openrouter_free", "openrouter_byok", "deterministic_sre_correlator"]
     summary: str
+    question: str | None = None
+    answer: str
+    suggested_sql: str
     anomalies: list[ServiceAnomalyMetric]
     evidence_trace_ids: list[str]
     evidence_log_samples: list[str]

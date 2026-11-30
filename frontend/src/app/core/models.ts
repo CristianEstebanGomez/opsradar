@@ -99,6 +99,12 @@ export interface SqlLogQueryResponse {
   query_ms: number;
 }
 
+export interface SqlVerifyResponse {
+  allowed: boolean;
+  reason: string;
+  sanitized_sql: string | null;
+}
+
 export interface ServiceAnomalyMetric {
   service: string;
   baseline_p99_ms: number;
@@ -115,6 +121,9 @@ export interface AnalyzeIncidentResponse {
   confidence_pct: number;
   source: string;
   summary: string;
+  question: string | null;
+  answer: string;
+  suggested_sql: string;
   anomalies: ServiceAnomalyMetric[];
   evidence_trace_ids: string[];
   evidence_log_samples: string[];
@@ -145,4 +154,19 @@ export interface DemoTokenResponse {
   username: string;
   role: string;
   expiresInSeconds: number;
+}
+
+export interface GraphqlTimelineEvent {
+  actor: string;
+  eventType: string;
+  message: string;
+}
+
+export interface GraphqlIncidentItem {
+  id: string;
+  title: string;
+  severity: string;
+  status: string;
+  rootService: string;
+  timelineEvents: GraphqlTimelineEvent[];
 }

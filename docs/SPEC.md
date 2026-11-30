@@ -12,12 +12,12 @@
    - **Chaos Fault Injector (`POST /api/v1/chaos/inject`)**: Injects realistic cascading failures (`db_pool_exhaustion`, `redis_latency_spike`, `payment_gateway_502`, `cpu_throttling`, or `recover_all`), immediately raising upstream `5xx`/latency, generating correlated OTel error spans + structured logs, and opening trackable incidents in PostgreSQL.
 
 2. **AI Incident Commander & Span Waterfall (`/commander`)**
-   - Selects any active or historical incident and invokes `POST /api/v1/incidents/{id}/analyze`.
+   - Selects any active or historical incident, filters correlated OpenTelemetry trace waterfalls automatically, and invokes `POST /api/v1/incidents/{id}/analyze` with optional natural-language triage questions.
    - Computes z-score statistical latency/error deltas across baseline vs incident windows, traverses parent-child OpenTelemetry trace graphs, extracts top failing span IDs and log signatures, and prompts **OpenRouter `:free` / user BYOK** (with deterministic local SRE correlation fallback when offline/no key).
-   - Displays **Distributed Trace Span Waterfall** showing exact parent/child execution duration and error root span isolation, plus one-click lifecycle actions (`Mitigate`, `Resolve`) with PostgreSQL MTTR tracking and copyable Markdown Postmortem.
+   - Displays **Distributed Trace Span Waterfall** showing exact parent/child execution duration and error root span isolation, GraphQL `@BatchMapping` audit timelines, plus one-click lifecycle actions (`Mark Mitigated`, `Apply Auto-Fix & Resolve`) with PostgreSQL MTTR tracking and copyable Markdown Postmortem.
 
 3. **Sandboxed DuckDB LogQL / OTel Span SQL Studio (`/logs`)**
-   - Queries live in-memory `otel_spans` and `structured_logs` tables via **dual-layer sandboxed DuckDB**:
+   - Queries live in-memory `otel_spans` and `structured_logs` tables via **dual-layer sandboxed DuckDB** (plus dry-run AST security verifier at `POST /api/v1/logs/sql/verify`):
      - `sqlglot` AST allowlisting (single `SELECT` only, read-only approved views, blocks `read_text`/`httpfs`/`DROP`/multi-statements, clamps `LIMIT <= 200`).
      - Locked DuckDB engine (`enable_external_access = false`, `lock_configuration = true`, `256MB` RAM cap, `3s` interrupt timer).
    - CWE-1236 hardened CSV incident export (`/api/v1/export/incidents.csv`).

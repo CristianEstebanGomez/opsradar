@@ -6,6 +6,7 @@ import io.opsradar.dto.EngineDtos.AnalyzeIncidentResponse;
 import io.opsradar.dto.EngineDtos.ChaosInjectResponse;
 import io.opsradar.dto.EngineDtos.OtlpSpanIngestResponse;
 import io.opsradar.dto.EngineDtos.SqlLogQueryResponse;
+import io.opsradar.dto.EngineDtos.SqlVerifyResponse;
 import io.opsradar.dto.EngineDtos.TopologySnapshotResponse;
 import io.opsradar.dto.EngineDtos.TraceListResponse;
 import java.net.http.HttpClient;
@@ -80,6 +81,16 @@ public class OpsEngineClient {
     }
 
     @CircuitBreaker(name = "opsEngine")
+    public SqlVerifyResponse verifyLogsSql(String sql) {
+        return restClient.post()
+                .uri("/logs/sql/verify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("sql", sql))
+                .retrieve()
+                .body(SqlVerifyResponse.class);
+    }
+
+    @CircuitBreaker(name = "opsEngine")
     public AnalyzeIncidentResponse analyzeIncident(
             long id,
             String title,
@@ -87,7 +98,8 @@ public class OpsEngineClient {
             String severity,
             String description,
             String byokKey,
-            String byokModel
+            String byokModel,
+            String question
     ) {
         Map<String, Object> body = new HashMap<>();
         body.put("incident_id", id);
@@ -95,6 +107,9 @@ public class OpsEngineClient {
         body.put("target_service", targetService);
         body.put("severity", severity);
         body.put("description", description == null ? "" : description);
+        if (question != null && !question.isBlank()) {
+            body.put("question", question.trim());
+        }
         if (byokModel != null && !byokModel.isBlank()) {
             body.put("byok_model", byokModel);
         }

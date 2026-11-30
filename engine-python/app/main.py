@@ -16,12 +16,13 @@ from app.models import (
     OtlpSpanIngestResponse,
     SqlLogQueryRequest,
     SqlLogQueryResponse,
+    SqlVerifyResponse,
     TopologySnapshotResponse,
     TraceListResponse,
 )
 from app.services.ai_commander import AiCommanderService
 from app.services.otel_mesh import OtelMeshService
-from app.services.sql_sandbox import execute_sandboxed_duckdb
+from app.services.sql_sandbox import execute_sandboxed_duckdb, validate_safe_sql
 
 app = FastAPI(
     title="OpsRadar AI Telemetry Engine",
@@ -90,6 +91,16 @@ def query_logs_sql(req: SqlLogQueryRequest) -> SqlLogQueryResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"DuckDB execution error: {exc}") from exc
+
+
+@app.post("/logs/sql/verify", response_model=SqlVerifyResponse)
+def verify_logs_sql(req: SqlLogQueryRequest) -> SqlVerifyResponse:
+    s = get_settings()
+    try:
+        sanitized = validate_safe_sql(req.sql, max_rows=s.duckdb_max_rows)
+        return SqlVerifyResponse(allowed=True, reason="Valid read-only SELECT AST.", sanitized_sql=sanitized)
+    except ValueError as exc:
+        return SqlVerifyResponse(allowed=False, reason=str(exc), sanitized_sql=None)
 
 
 @app.post("/incidents/analyze", response_model=AnalyzeIncidentResponse)

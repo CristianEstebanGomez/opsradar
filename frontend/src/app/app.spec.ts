@@ -19,7 +19,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('OpsRadar');
-    expect(el.textContent).toContain('Incident War-Room');
-    expect(el.textContent).toContain('Commander Login');
+    expect(el.textContent).toContain('Mesh & Chaos');
+    expect(el.textContent).toContain('AI Commander');
   });
 });

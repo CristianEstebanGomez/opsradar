@@ -6,10 +6,12 @@ import {
   AnalyzeIncidentResponse,
   ChaosActionResponse,
   DemoTokenResponse,
+  GraphqlIncidentItem,
   IncidentView,
   OtlpSpanIngestResponse,
   SloDefinitionView,
   SqlLogQueryResponse,
+  SqlVerifyResponse,
   TopologySnapshotResponse,
   TraceListResponse,
 } from './models';
@@ -44,6 +46,8 @@ export class OpsApiService {
   readonly demoUsername = signal<string | null>(null);
   readonly byokKey = signal<string>('');
   readonly byokModel = signal<string>('openrouter/free');
+  readonly liveMeshStatus = signal<'HEALTHY' | 'DEGRADED' | 'CRITICAL'>('HEALTHY');
+  readonly sseConnectionState = signal<'LIVE' | 'RECONNECTING' | 'PAUSED'>('LIVE');
 
   private authHeaders(): HttpHeaders {
     const tok = this.demoToken();
@@ -56,14 +60,30 @@ export class OpsApiService {
   }
 
   async ensureDemoAuth(): Promise<DemoTokenResponse> {
+    const existing = this.demoToken();
+    if (existing && this.demoUsername()) {
+      return {
+        token: existing,
+        username: this.demoUsername() ?? 'sre-commander',
+        role: 'COMMANDER',
+        expiresInSeconds: 14400,
+      };
+    }
     const res = await firstValueFrom(this.http.post<DemoTokenResponse>('/api/v1/auth/demo-token', {}));
     this.demoToken.set(res.token);
     this.demoUsername.set(res.username);
     return res;
   }
 
+  async refreshDemoAuth(): Promise<DemoTokenResponse> {
+    this.demoToken.set(null);
+    return this.ensureDemoAuth();
+  }
+
   async getTopology(): Promise<TopologySnapshotResponse> {
-    return firstValueFrom(this.http.get<TopologySnapshotResponse>('/api/v1/topology'));
+    const snap = await firstValueFrom(this.http.get<TopologySnapshotResponse>('/api/v1/topology'));
+    this.liveMeshStatus.set(snap.overall_status);
+    return snap;
   }
 
   async listIncidents(status?: string): Promise<IncidentView[]> {
@@ -72,28 +92,45 @@ export class OpsApiService {
   }
 
   async injectChaos(scenario: string): Promise<ChaosActionResponse> {
+    if (!this.demoToken()) await this.ensureDemoAuth();
     return firstValueFrom(
       this.http.post<ChaosActionResponse>('/api/v1/chaos/inject', { scenario }, { headers: this.authHeaders() }),
     );
   }
 
-  async analyzeIncident(id: number): Promise<AnalyzeIncidentResponse> {
+  async analyzeIncident(id: number, question?: string): Promise<AnalyzeIncidentResponse> {
+    if (!this.demoToken()) await this.ensureDemoAuth();
     return firstValueFrom(
       this.http.post<AnalyzeIncidentResponse>(
         `/api/v1/incidents/${id}/analyze`,
-        { byokModel: this.byokModel() },
+        {
+          byokModel: this.byokModel(),
+          ...(question?.trim() ? { question: question.trim() } : {}),
+        },
         { headers: this.authHeaders() },
       ),
     );
   }
 
-  async updateIncidentStatus(id: number, status: 'OPEN' | 'MITIGATED' | 'RESOLVED', note: string): Promise<IncidentView> {
+  async updateIncidentStatus(
+    id: number,
+    status: 'OPEN' | 'MITIGATED' | 'RESOLVED',
+    note: string,
+  ): Promise<IncidentView> {
+    if (!this.demoToken()) await this.ensureDemoAuth();
     return firstValueFrom(
       this.http.patch<IncidentView>(
         `/api/v1/incidents/${id}/status`,
         { status, note },
         { headers: this.authHeaders() },
       ),
+    );
+  }
+
+  async addTimelineNote(id: number, message: string): Promise<unknown> {
+    if (!this.demoToken()) await this.ensureDemoAuth();
+    return firstValueFrom(
+      this.http.post(`/api/v1/incidents/${id}/timeline`, { message }, { headers: this.authHeaders() }),
     );
   }
 
@@ -107,6 +144,10 @@ export class OpsApiService {
 
   async queryLogsSql(sql: string): Promise<SqlLogQueryResponse> {
     return firstValueFrom(this.http.post<SqlLogQueryResponse>('/api/v1/logs/sql', { sql }));
+  }
+
+  async verifyLogsSql(sql: string): Promise<SqlVerifyResponse> {
+    return firstValueFrom(this.http.post<SqlVerifyResponse>('/api/v1/logs/sql/verify', { sql }));
   }
 
   async listSlos(): Promise<SloDefinitionView[]> {
@@ -123,19 +164,35 @@ export class OpsApiService {
     return firstValueFrom(this.http.post<OtlpSpanIngestResponse>('/api/v1/ingest/span', payload));
   }
 
-  async fetchGraphqlIncidents(): Promise<unknown> {
-    return firstValueFrom(this.apollo.query({ query: INCIDENTS_GQL, fetchPolicy: 'network-only' }));
+  async fetchGraphqlIncidents(): Promise<{ incidents: GraphqlIncidentItem[]; slos: unknown[] }> {
+    const res = await firstValueFrom(
+      this.apollo.query<{ incidents: GraphqlIncidentItem[]; slos: unknown[] }>({
+        query: INCIDENTS_GQL,
+        fetchPolicy: 'network-only',
+      }),
+    );
+    return {
+      incidents: res.data?.incidents ?? [],
+      slos: res.data?.slos ?? [],
+    };
   }
 
   openRadarStream(onTick: (snap: TopologySnapshotResponse) => void): EventSource {
     const es = new EventSource('/api/v1/stream/radar');
+    this.sseConnectionState.set('LIVE');
     es.addEventListener('radar-tick', (ev: MessageEvent<string>) => {
       try {
-        onTick(JSON.parse(ev.data) as TopologySnapshotResponse);
+        const snap = JSON.parse(ev.data) as TopologySnapshotResponse;
+        this.liveMeshStatus.set(snap.overall_status);
+        this.sseConnectionState.set('LIVE');
+        onTick(snap);
       } catch {
-        // Ignore transient SSE JSON fragment
+        // Ignore partial chunk on stream boundary
       }
     });
+    es.onerror = () => {
+      this.sseConnectionState.set('RECONNECTING');
+    };
     return es;
   }
 }
