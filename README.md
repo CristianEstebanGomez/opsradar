@@ -1,6 +1,6 @@
 # OpsRadar + AI Incident Commander
 
-> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & Interactive AI Root-Cause Analysis studio built on **Angular 21 (Industrial Steel Schematic Canvas + Interactive Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 3.5 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
+> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & Interactive AI Root-Cause Analysis studio built on **Angular 21 (Industrial Steel Schematic Canvas + Interactive Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 4.1 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
 
 ---
 
@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     UI["Angular 21 War-Room UI\nObsidian Topology Canvas · Trace Waterfall · DuckDB LogQL"]
-    GW["Spring Boot 3.5 Gateway (Java 21)\nREST · GraphQL @BatchMapping · SSE Stream · Demo JWT · RateLimit"]
+    GW["Spring Boot 4.1 Gateway (Java 21)\nREST · GraphQL @BatchMapping · SSE Stream · Demo JWT · RateLimit"]
     PY["FastAPI Engine (Python 3.12)\nOTel Mesh · Chaos Injector · DuckDB sqlglot Sandbox · AI RCA"]
     PG[("PostgreSQL 16\nSLOs · Incidents & MTTR · Timeline · OTLP Audit")]
     RD[("Redis 7\nRate Limiting · AI Daily Quotas · Metric Cache")]

@@ -1,10 +1,12 @@
 # Zero-Cost Production Deployment (`0 €/mes`)
 
-Deploy **OpsRadar + AI Incident Commander** on **Oracle Cloud Always Free ARM64** (`2–4 OCPU`, `12–24 GB RAM`) behind **Caddy 2 Automatic HTTPS**.
+For a verified GitHub Actions release, use the [production deployment guide](release.md). Oracle may reclaim idle free instances.
+
+Deploy **OpsRadar + AI Incident Commander** on **Oracle Cloud Always Free ARM64** (`2 OCPU`, `12 GB RAM`) behind **Caddy 2 Automatic HTTPS**.
 
 ```bash
 cp .env.example .env
-# Update DOMAIN, JWT_SECRET (>= 32 chars), POSTGRES_PASSWORD, optional OPENROUTER_API_KEY
+# Set DOMAIN, CORS_ALLOWED_ORIGINS=https://your-domain, JWT_SECRET and POSTGRES_PASSWORD
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 ```
 

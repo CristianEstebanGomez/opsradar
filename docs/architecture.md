@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
     UI["Angular 21 War-Room UI\nObsidian Canvas Topology · Trace Waterfall · DuckDB Log Studio"]
-    GW["Spring Boot 3.5 Gateway (Java 21)\nREST · GraphQL @BatchMapping · SSE Radar · Demo JWT · RateLimit"]
+    GW["Spring Boot 4.1 Gateway (Java 21)\nREST · GraphQL @BatchMapping · SSE Radar · Demo JWT · RateLimit"]
     PY["FastAPI Engine (Python 3.12)\nOTel Mesh · Chaos Injector · DuckDB sqlglot · AI RCA (OpenRouter/Fallback)"]
     PG[("PostgreSQL 16\nSLOs · Incidents & MTTR · Timeline · OTLP Audit")]
     RD[("Redis 7\nRate Limiting · AI Daily Quotas · Metric Cache")]

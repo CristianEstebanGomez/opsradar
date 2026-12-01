@@ -22,16 +22,25 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
 
     // Test quick scenario pills (Redis Stall -> DB Pool Saturation)
     await page.getByRole('button', { name: 'Redis Stall' }).click();
-    await expect(page.getByText(/redis_latency_spike/i).first()).toBeVisible();
+    await expect(page.getByText(/Executed redis_latency_spike/i)).toBeVisible();
 
     await page.getByLabel('Chaos fault scenario').selectOption('db_pool_exhaustion');
+    const openedIncident = page.waitForResponse(
+      (response) => response.url().endsWith('/api/v1/chaos/inject') && response.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Execute Scenario' }).click();
+    const opened = await openedIncident;
+    expect(opened.ok()).toBeTruthy();
+    const { openedIncident: incident } = await opened.json();
+    expect(incident.rootService).toBe('postgres-primary');
     await expect(page.getByText('MESH: CRITICAL').first()).toBeVisible();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: 'artifacts-warroom.png', fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('warroom.png'), fullPage: true });
 
     // Jump into AI Commander
-    await page.getByRole('button', { name: 'Summon AI Commander' }).first().click();
+    await page.getByRole('group', { name: `Incident ${incident.id}`, exact: true })
+      .getByRole('button', { name: 'Summon AI Commander' }).click();
+    await expect(page).toHaveURL(new RegExp(`incidentId=${incident.id}$`));
     await expect(page.locator('h1')).toContainText('AI Incident Commander');
     await expect(page.getByText(/ROOT: postgres-primary/i)).toBeVisible();
     await expect(page.getByText(/AI Infra Config Patch:/i)).toBeVisible();
@@ -52,7 +61,7 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await page.getByRole('button', { name: 'Explain Span with AI' }).click();
     await expect(page.getByText(/AI Span Diagnosis/i)).toBeVisible();
     await page.waitForTimeout(300);
-    await page.screenshot({ path: 'artifacts-commander.png', fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('commander.png'), fullPage: true });
 
     // Apply auto-fix directly from Commander
     await page.getByRole('button', { name: /Apply Auto-Fix/i }).click();
@@ -83,7 +92,7 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await page.getByRole('button', { name: 'Summarize Result with AI' }).click();
     await expect(page.getByText(/AI SQL Result Takeaway/i)).toBeVisible();
     await page.waitForTimeout(250);
-    await page.screenshot({ path: 'artifacts-logs.png', fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('logs.png'), fullPage: true });
 
     // Verify AST/sandbox guard reports safely cleanly without firing red 400 errors
     await page.getByRole('button', { name: 'Verify SQL Injection Guard' }).click();
@@ -96,7 +105,7 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await expect(page.getByText(/total spans in DuckDB/i)).toBeVisible();
     await page.getByRole('button', { name: /Inspect GraphQL/i }).click();
     await expect(page.getByText(/Zero N\+1 DataLoader Pattern/i)).toBeVisible();
-    await page.screenshot({ path: 'artifacts-slos.png', fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('slos.png'), fullPage: true });
 
     expect(errors).toEqual([]);
   });
@@ -120,7 +129,7 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await page.goto('/war-room');
     await expect(page.locator('canvas').first()).toBeVisible();
     await page.waitForTimeout(250);
-    await page.screenshot({ path: 'artifacts-mobile.png', fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('mobile.png'), fullPage: true });
     expect(errors).toEqual([]);
   });
 });

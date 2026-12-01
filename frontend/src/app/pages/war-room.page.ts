@@ -20,7 +20,7 @@ interface ChaosOption {
   template: `
     <div class="space-y-4">
       <!-- Architectural Control & Chaos Deck -->
-      <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
+      <section aria-label="Incident controls" [attr.aria-busy]="busy()" class="bg-[#ffffff] border border-[#d0d1cc] border-l-4 border-l-[#c2501b] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
             <span
@@ -216,6 +216,8 @@ interface ChaosOption {
 
             @for (inc of incidents(); track inc.id) {
               <div
+                role="group"
+                [attr.aria-label]="'Incident ' + inc.id"
                 class="rounded p-3.5 space-y-2 border transition-colors"
                 [class]="inc.status === 'OPEN' ? 'bg-[#fffbfb] border-[#fca5a5]' : 'bg-[#f8f8f6] border-[#d0d1cc]'"
               >
@@ -416,12 +418,17 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
   }
 
   async triggerChaos(): Promise<void> {
+    const scenario = this.selectedScenario;
     this.busy.set(true);
     this.feedbackIsError.set(false);
     try {
-      const res = await this.api.injectChaos(this.selectedScenario);
+      const res = await this.api.injectChaos(scenario);
+      if (res.openedIncident) {
+        const incident = res.openedIncident;
+        this.incidents.update((incidents) => [incident, ...incidents.filter((item) => item.id !== incident.id)]);
+      }
       this.feedbackMessage.set(
-        this.selectedScenario === 'recover_all'
+        scenario === 'recover_all'
           ? 'Restored nominal healthy cluster baseline and closed active chaos incidents.'
           : `Executed ${res.engineResult.scenario}: ${res.engineResult.suggested_incident_title} (${res.engineResult.generated_spans} OTel spans indexed).`,
       );
