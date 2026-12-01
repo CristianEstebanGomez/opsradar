@@ -1,6 +1,16 @@
 # OpsRadar + AI Incident Commander
 
-> Full-stack SRE Observability, Fault Injection, Distributed Trace Waterfall & Interactive AI Root-Cause Analysis studio built on **Angular 21 (Industrial Steel Schematic Canvas + Interactive Trace Waterfalls + ECharts)**, **Java 21 (Spring Boot 4.1 + SSE Radar + GraphQL `@BatchMapping` + PostgreSQL 16 + Redis 7)**, and **Python 3.12 (FastAPI + DuckDB `sqlglot` Sandbox + Polars + NumPy + OpenRouter `:free`/BYOK)**.
+Follow a service failure through a dependency graph, find the affected traces and verify recovery.
+
+## What to try
+
+Open the incident room, run a simulated database failure, inspect a trace and restore the baseline. The built-in fault scenarios generate lab telemetry. The app can also ingest spans.
+
+## How it works
+
+**Angular** renders the service graph and trace waterfall. **Spring Boot** exposes REST, GraphQL and an event stream, with **PostgreSQL** storing incidents and service objectives. **FastAPI, Polars and DuckDB** aggregate and query telemetry. OpenRouter can explain trace and SQL results.
+
+[Run locally](#quickstart) · [Production deployment](docs/release.md)
 
 ---
 

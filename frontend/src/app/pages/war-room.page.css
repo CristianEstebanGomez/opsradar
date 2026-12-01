@@ -1,0 +1,50 @@
+.incident-brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px;
+  padding: clamp(18px, 3vw, 40px);
+  border: 1px solid #bec9cd;
+  border-left: 5px solid #277182;
+  background: linear-gradient(110deg, #f8faf9 65%, #e1eef0);
+  color: #14242e;
+}
+
+.incident-brief h1 {
+  margin-bottom: 8px;
+  font-size: clamp(2rem, 4.8vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: -.055em;
+  line-height: 1;
+}
+
+.incident-brief p {
+  color: #455660;
+}
+
+.incident-brief dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.incident-brief dl div {
+  padding: 6px 12px;
+  border-top: 2px solid #277182;
+}
+
+.incident-brief dt {
+  color: #40545e;
+  font-size: .84rem;
+}
+
+.incident-brief dd {
+  font-size: clamp(1.5rem, 3.2vw, 2.8rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+  .incident-brief { grid-template-columns: minmax(0, 1fr); }
+}

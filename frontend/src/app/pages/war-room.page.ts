@@ -17,8 +17,19 @@ interface ChaosOption {
   selector: 'app-war-room-page',
   standalone: true,
   imports: [CommonModule, FormsModule, TopologyCanvasComponent, EchartPanelComponent],
+  styleUrl: './war-room.page.css',
   template: `
     <div class="space-y-4">
+      <header class="incident-brief">
+        <div>
+          <h1>Incident room</h1>
+          <p>Trace a service failure through the system and verify recovery.</p>
+        </div>
+        <dl>
+          <div><dt>Open incidents</dt><dd>{{ openIncidents().length }}</dd></div>
+          <div><dt>Services monitored</dt><dd>{{ topology()?.nodes?.length ?? '—' }}</dd></div>
+        </dl>
+      </header>
       <!-- Architectural Control & Chaos Deck -->
       <section aria-label="Incident controls" [attr.aria-busy]="busy()" class="bg-[#ffffff] border border-[#d0d1cc] border-l-4 border-l-[#c2501b] p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -142,9 +153,9 @@ interface ChaosOption {
           <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h1 class="text-base font-semibold text-[#18191b]">
+                <h2 class="text-base font-semibold text-[#18191b]">
                   Service Dependency Topology · Focus: {{ selectedService() }}
-                </h1>
+                </h2>
                 <p class="text-xs text-[#55585e]">Click any microservice node to inspect real-time p50/p99 latency and error budget burn</p>
               </div>
               <span class="text-xs font-mono-num px-2 py-0.5 rounded bg-[#e4e4e0] text-[#18191b]">
