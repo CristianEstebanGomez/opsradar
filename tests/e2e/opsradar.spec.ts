@@ -16,7 +16,8 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await page.goto('/war-room');
 
-    await expect(page.locator('h1')).toContainText('Service Dependency Topology');
+    await expect(page.getByRole('heading', { name: 'Incident room', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Service Dependency Topology/, level: 2 })).toBeVisible();
     await expect(page.getByText('MESH: HEALTHY').first()).toBeVisible();
     await expect(page.locator('canvas').first()).toBeVisible();
 
