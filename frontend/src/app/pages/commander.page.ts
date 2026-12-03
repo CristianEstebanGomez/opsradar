@@ -23,27 +23,35 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
   selector: 'app-commander-page',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  styleUrl: './commander.page.css',
   template: `
-    <div class="space-y-4">
-      <!-- Guided Header Strip -->
-      <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-lg font-semibold text-[#18191b]">AI Incident Commander &amp; Trace Waterfall</h1>
-          <p class="text-xs text-[#55585e]">
-            1. Select an incident case &rarr; 2. Ask an SRE triage question or run Deep RCA &rarr; 3. Inspect trace spans &amp; resolve with MTTR
-          </p>
+    <div class="commander space-y-4">
+      <header class="incident-header">
+        <div class="incident-heading">
+          <h1>AI Incident Commander</h1>
+          @if (selectedIncident(); as inc) {
+            <p class="incident-title">{{ inc.title }}</p>
+            <p class="incident-meta">
+              <span class="font-mono-num">#{{ inc.id }} · {{ inc.severity }}</span>
+              <span class="incident-state" [attr.data-state]="inc.status">{{ inc.status }}</span>
+            </p>
+          } @else {
+            <p>Investigate an incident using service logs, traces and latency.</p>
+          }
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="incident-controls">
+          <label for="commander-incident">Incident</label>
           <select
+            id="commander-incident"
             [ngModel]="selectedIncidentId()"
             (ngModelChange)="onIncidentSelect($event)"
             aria-label="Select incident for RCA"
-            class="bg-[#ffffff] border border-[#d0d1cc] rounded px-3 py-1.5 text-xs font-semibold text-[#18191b] cursor-pointer max-w-[340px]"
+            [disabled]="!incidents().length || loadingCase() || analyzing()"
           >
             @for (inc of incidents(); track inc.id) {
               <option [ngValue]="inc.id">
-                #{{ inc.id }} · {{ inc.severity }} [{{ inc.status }}] · {{ inc.title }}
+                #{{ inc.id }} · {{ inc.title }}
               </option>
             }
           </select>
@@ -51,21 +59,13 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
           <button
             type="button"
             (click)="showByok.set(!showByok())"
-            class="px-3 py-1.5 rounded text-xs font-semibold border border-[#d0d1cc] bg-[#f8f8f6] text-[#18191b] hover:border-[#18191b] cursor-pointer"
+            [attr.aria-expanded]="showByok()"
+            class="provider-toggle"
           >
-            {{ showByok() ? 'Hide OpenRouter Key' : 'OpenRouter :free / BYOK' }}
-          </button>
-
-          <button
-            type="button"
-            [disabled]="analyzing()"
-            (click)="runAnalysis()"
-            class="px-3.5 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] disabled:opacity-60 cursor-pointer"
-          >
-            {{ analyzing() ? 'Investigating Telemetry...' : 'Run AI Root-Cause Analysis' }}
+            {{ showByok() ? 'Hide provider settings' : 'OpenRouter settings' }}
           </button>
         </div>
-      </section>
+      </header>
 
       @if (showByok()) {
         <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -92,66 +92,40 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
       }
 
       @if (actionFeedback()) {
-        <div class="bg-[#ecfdf5] border border-[#a7f3d0] text-[#157f56] px-3.5 py-2.5 rounded text-xs font-mono-num">
+        <div role="status" class="bg-[#ecfdf5] border border-[#a7f3d0] text-[#157f56] px-3.5 py-2.5 rounded text-xs">
           {{ actionFeedback() }}
         </div>
       }
 
       @if (errorBanner()) {
-        <div class="bg-[#fef2f2] border border-[#fecaca] text-[#c81e1e] px-3.5 py-2.5 rounded text-xs font-mono-num">
+        <div role="alert" class="bg-[#fef2f2] border border-[#fecaca] text-[#c81e1e] px-3.5 py-2.5 rounded text-xs">
           {{ errorBanner() }}
         </div>
       }
 
-      <!-- Asymmetric 4 / 8 Investigation Workbench -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <!-- Left Column: Case File, Remediation Controls & Live Audit Timeline -->
-        <aside class="lg:col-span-4 space-y-4">
+      <div class="investigation-layout">
+        <aside class="incident-sidebar">
           @if (selectedIncident(); as inc) {
-            <section class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <span class="text-[10px] font-mono-num uppercase text-[#55585e]">Case File #{{ inc.id }}</span>
-                  <h2 class="text-sm font-semibold text-[#18191b]">{{ inc.title }}</h2>
-                </div>
-                <span
-                  class="px-2 py-0.5 rounded text-[10px] font-mono-num font-semibold border shrink-0"
-                  [class]="
-                    inc.status === 'OPEN'
-                      ? 'bg-[#fef2f2] text-[#c81e1e] border-[#fecaca]'
-                      : inc.status === 'MITIGATED'
-                        ? 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]'
-                        : 'bg-[#ecfdf5] text-[#157f56] border-[#a7f3d0]'
-                  "
-                >
-                  {{ inc.severity }} · {{ inc.status }}
-                </span>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2 text-xs font-mono-num">
-                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-2.5 py-1.5">
-                  <span class="text-[10px] text-[#55585e] block">ROOT SERVICE</span>
-                  <strong class="text-[#18191b]">{{ inc.rootService }}</strong>
-                </div>
-                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-2.5 py-1.5">
-                  <span class="text-[10px] text-[#55585e] block">MTTR RECORD</span>
-                  <strong class="text-[#18191b]">{{ inc.mttrSeconds !== null ? inc.mttrSeconds + 's' : 'Active' }}</strong>
-                </div>
-              </div>
+            <section class="incident-details">
+              <h2>Case details</h2>
+              <dl class="case-facts">
+                <div><dt>Root service</dt><dd class="font-mono-num">{{ inc.rootService }}</dd></div>
+                <div><dt>Recovery time</dt><dd class="font-mono-num">{{ inc.mttrSeconds !== null ? inc.mttrSeconds + 's' : 'In progress' }}</dd></div>
+              </dl>
 
               @if (inc.summary) {
-                <p class="text-xs text-[#3b3e45] bg-[#f8f8f6] border border-[#d0d1cc] rounded p-2.5">
+                <p class="case-summary">
                   {{ inc.summary }}
                 </p>
               }
 
               <div class="space-y-2 pt-1">
-                <div class="text-[10px] font-mono-num uppercase text-[#55585e]">Remediation Runbook Actions</div>
+                <h3 class="text-sm font-semibold text-[#18191b]">Remediation</h3>
                 <div class="flex flex-wrap gap-2">
                   @if (inc.status === 'OPEN') {
                     <button
                       type="button"
-                      [disabled]="analyzing()"
+                      [disabled]="loadingCase() || analyzing()"
                       (click)="updateStatus('MITIGATED')"
                       class="px-2.5 py-1.5 rounded text-xs font-semibold border border-[#b45309] bg-[#fffbeb] text-[#b45309] hover:bg-[#fef3c7] cursor-pointer"
                     >
@@ -161,7 +135,7 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                   @if (inc.status !== 'RESOLVED') {
                     <button
                       type="button"
-                      [disabled]="analyzing()"
+                      [disabled]="loadingCase() || analyzing()"
                       (click)="applyFixAndResolve()"
                       class="px-2.5 py-1.5 rounded text-xs font-semibold bg-[#157f56] text-[#ffffff] hover:bg-[#116846] cursor-pointer"
                     >
@@ -170,7 +144,7 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                   } @else {
                     <button
                       type="button"
-                      [disabled]="analyzing()"
+                      [disabled]="loadingCase() || analyzing()"
                       (click)="updateStatus('OPEN')"
                       class="px-2.5 py-1.5 rounded text-xs font-semibold border border-[#d0d1cc] bg-[#f8f8f6] text-[#18191b] hover:border-[#18191b] cursor-pointer"
                     >
@@ -182,17 +156,17 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
             </section>
           }
 
-          <section class="bg-[#ffffff] border border-[#d0d1cc] rounded overflow-hidden">
-            <div class="px-4 py-2.5 bg-[#e4e4e0] border-b border-[#d0d1cc] flex items-center justify-between">
-              <h2 class="text-xs font-semibold text-[#18191b] uppercase font-mono-num">Audit Timeline (GraphQL)</h2>
+          <section class="incident-details">
+            <div class="flex items-baseline justify-between gap-2">
+              <h2>Incident timeline</h2>
               <span class="text-[11px] font-mono-num text-[#55585e]">{{ timelineEvents().length }} events</span>
             </div>
-            <div class="p-3 space-y-2 max-h-[340px] overflow-y-auto text-xs">
+            <div class="timeline-events">
               @if (timelineEvents().length === 0) {
-                <p class="text-[#55585e]">Loading GraphQL audit timeline...</p>
+                <p class="text-[#55585e]">{{ loadingCase() ? 'Loading incident events…' : 'No events to display.' }}</p>
               } @else {
                 @for (ev of timelineEvents(); track $index) {
-                  <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded p-2.5 space-y-1">
+                  <div class="timeline-event">
                     <div class="flex items-center justify-between gap-2 font-mono-num text-[10px]">
                       <span class="font-semibold text-[#c2501b]">{{ ev.eventType }}</span>
                       <span class="text-[#55585e]">{{ ev.actor }}</span>
@@ -206,10 +180,10 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
         </aside>
 
         <!-- Right Column: Interactive AI Commander Prompt Console & Evidence -->
-        <section class="lg:col-span-8 space-y-4">
-          <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
+        <section class="investigation">
+          <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-[#18191b]">Interactive AI Triage Console</h2>
+              <h2>Investigate the incident</h2>
               @if (lastAnalyzedAt()) {
                 <span class="text-[11px] font-mono-num text-[#157f56]">
                   Updated {{ lastAnalyzedAt() }} · {{ rca()?.source }} ({{ rca()?.analyze_ms }}ms)
@@ -224,13 +198,13 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                 [(ngModel)]="promptInput"
                 name="commanderPrompt"
                 aria-label="Ask AI Incident Commander"
-                placeholder="Ask AI Commander anything (e.g., 'Why is checkout-api timing out?' or 'Write Slack update')"
-                class="flex-1 bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2 text-xs text-[#18191b]"
+                placeholder="e.g. Why is checkout-api timing out?"
+                class="question-input flex-1"
               />
               <button
                 type="submit"
-                [disabled]="analyzing()"
-                class="px-4 py-2 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] disabled:opacity-60 cursor-pointer shrink-0"
+                [disabled]="!selectedIncident() || loadingCase() || analyzing()"
+                class="ask-button shrink-0"
               >
                 {{ analyzing() ? 'Analyzing...' : 'Ask Commander' }}
               </button>
@@ -238,11 +212,10 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
 
             <!-- Quick One-Click Triage Prompts -->
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[10px] font-mono-num uppercase text-[#55585e] mr-1">Quick Prompts:</span>
               @for (qp of quickPrompts; track qp.label) {
                 <button
                   type="button"
-                  [disabled]="analyzing()"
+                  [disabled]="!selectedIncident() || loadingCase() || analyzing()"
                   (click)="askQuickPrompt(qp.question)"
                   class="px-2.5 py-1 rounded text-xs font-medium bg-[#f8f8f6] border border-[#d0d1cc] text-[#18191b] hover:border-[#c2501b] cursor-pointer"
                 >
@@ -250,13 +223,6 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                 </button>
               }
             </div>
-
-            <!-- Live Multi-Stage Progress Bar -->
-            @if (analyzing()) {
-              <div class="bg-[#fffbeb] border border-[#fde68a] rounded p-3 text-xs font-mono-num text-[#b45309]">
-                Stage {{ investigationStep() }}/4: {{ investigationStepLabel() }}
-              </div>
-            }
 
             @if (rca(); as r) {
               <!-- Confidence + Root Cause + Grounded Answer -->
@@ -286,7 +252,7 @@ const QUICK_PROMPTS: Array<{ label: string; question: string }> = [
                   </div>
                 }
 
-                <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded p-3.5 text-sm text-[#18191b] leading-relaxed">
+                <div class="investigation-answer">
                   {{ r.answer }}
                 </div>
 
@@ -546,7 +512,7 @@ export class CommanderPageComponent implements OnInit {
   readonly spanExplanation = signal<ExplainSpanResponse | null>(null);
   readonly showByok = signal<boolean>(false);
   readonly analyzing = signal<boolean>(false);
-  readonly investigationStep = signal<number>(1);
+  readonly loadingCase = signal<boolean>(true);
   readonly lastAnalyzedAt = signal<string | null>(null);
   readonly copiedPostmortem = signal<boolean>(false);
   readonly copiedPatch = signal<boolean>(false);
@@ -558,14 +524,6 @@ export class CommanderPageComponent implements OnInit {
   readonly selectedIncident = computed(
     () => this.incidents().find((i) => i.id === Number(this.selectedIncidentId())) ?? null,
   );
-
-  readonly investigationStepLabel = computed(() => {
-    const s = this.investigationStep();
-    if (s === 1) return 'Scanning OpenTelemetry root/child span timings...';
-    if (s === 2) return 'Computing statistical p99 baseline z-score anomalies...';
-    if (s === 3) return 'Correlating structured error logs from affected services...';
-    return 'Synthesizing grounded SRE response & postmortem...';
-  });
 
   readonly maxWaterfallEndMs = computed(() => {
     const spans = this.traceData()?.waterfall_spans ?? [];
@@ -587,20 +545,33 @@ export class CommanderPageComponent implements OnInit {
       } else if (incs.length > 0) {
         this.selectedIncidentId.set(incs[0].id);
       }
-      await this.loadCaseContext(false);
+      if (incs.length > 0) await this.loadCaseContext();
     } catch {
       this.errorBanner.set('Could not load incident workspace. Check backend health.');
+    } finally {
+      this.loadingCase.set(false);
     }
   }
 
   async onIncidentSelect(id: number): Promise<void> {
+    this.loadingCase.set(true);
     this.selectedIncidentId.set(Number(id));
     this.promptInput = '';
+    this.rca.set(null);
+    this.lastAnalyzedAt.set(null);
+    this.traceData.set(null);
+    this.timelineEvents.set([]);
     this.inspectedSpan.set(null);
-    await this.loadCaseContext(true);
+    this.spanExplanation.set(null);
+    this.actionFeedback.set(null);
+    try {
+      await this.loadCaseContext();
+    } finally {
+      this.loadingCase.set(false);
+    }
   }
 
-  private async loadCaseContext(showProgress: boolean): Promise<void> {
+  private async loadCaseContext(): Promise<void> {
     const inc = this.selectedIncident();
     const svc = inc?.rootService;
     try {
@@ -614,30 +585,24 @@ export class CommanderPageComponent implements OnInit {
     } catch {
       // Fallback timeline/trace loading handled gracefully
     }
-    await this.runAnalysis(showProgress);
+    await this.runAnalysis();
   }
 
   async submitPrompt(ev: Event): Promise<void> {
     ev.preventDefault();
-    await this.runAnalysis(true);
+    await this.runAnalysis();
   }
 
   async askQuickPrompt(question: string): Promise<void> {
     this.promptInput = question;
-    await this.runAnalysis(true);
+    await this.runAnalysis();
   }
 
-  async runAnalysis(animateSteps = true): Promise<void> {
+  async runAnalysis(): Promise<void> {
     this.analyzing.set(true);
     this.errorBanner.set(null);
     this.copiedPostmortem.set(false);
     try {
-      if (animateSteps) {
-        for (const step of [1, 2, 3, 4]) {
-          this.investigationStep.set(step);
-          await new Promise((resolve) => setTimeout(resolve, 90));
-        }
-      }
       const res = await this.api.analyzeIncident(Number(this.selectedIncidentId()), this.promptInput);
       this.rca.set(res);
       this.lastAnalyzedAt.set(new Date().toLocaleTimeString());

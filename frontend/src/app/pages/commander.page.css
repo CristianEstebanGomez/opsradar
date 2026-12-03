@@ -1,0 +1,165 @@
+.commander {
+  --commander-paper: #fff;
+  --commander-steel: #f0efea;
+  --commander-line: #d0d1cc;
+  --commander-ink: #18191b;
+  --commander-muted: #55585e;
+  --commander-accent: #a54114;
+  color: var(--commander-ink);
+}
+
+.commander :is(button, input, select):focus-visible {
+  outline: 2px solid var(--commander-accent);
+  outline-offset: 3px;
+}
+
+.commander button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.incident-header {
+  display: grid;
+  align-items: end;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  background: var(--commander-steel);
+  border-block: 1px solid var(--commander-line);
+}
+
+.incident-heading, .incident-controls, .investigation, .incident-sidebar {
+  min-width: 0;
+}
+
+.incident-heading h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.6rem;
+}
+
+.incident-heading p, .incident-controls, .case-summary, .timeline-events {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.incident-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.incident-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+  color: var(--commander-muted);
+}
+
+.incident-state {
+  background: #e4e4e0;
+  border-radius: 2px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.incident-state[data-state='OPEN'] { background: #fce4e0; color: #962222; }
+.incident-state[data-state='MITIGATED'] { background: #faebcb; color: #854509; }
+.incident-state[data-state='RESOLVED'] { background: #ddefe4; color: #17613e; }
+
+.incident-controls {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.incident-controls label { font-weight: 600; }
+
+.incident-controls select, .question-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #82847d;
+  border-radius: 4px;
+  background: var(--commander-paper);
+}
+
+.question-input::placeholder { color: var(--commander-muted); }
+
+.provider-toggle {
+  justify-self: start;
+  min-height: 2rem;
+  color: var(--commander-muted);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.provider-toggle:hover { color: var(--commander-accent); }
+
+.investigation-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.incident-sidebar, .investigation {
+  border: 1px solid var(--commander-line);
+  border-radius: 4px;
+}
+
+.incident-sidebar { background: var(--commander-steel); }
+.investigation { background: var(--commander-paper); padding: 1.25rem; }
+.investigation h2, .incident-details h2 { font-size: 1.125rem; font-weight: 600; }
+.incident-details { padding: 1.15rem; }
+.incident-details + .incident-details { border-top: 1px solid var(--commander-line); }
+
+.case-facts { margin-block: 0.75rem; font-size: 0.8125rem; }
+.case-facts div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--commander-line);
+}
+
+.case-facts dt { color: var(--commander-muted); }
+.case-facts dd { font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+.case-summary { margin-bottom: 0.85rem; overflow-wrap: anywhere; }
+.timeline-events { max-height: 21rem; overflow-y: auto; margin-top: 0.45rem; }
+.timeline-event { padding-block: 0.55rem; overflow-wrap: anywhere; }
+.timeline-event + .timeline-event { border-top: 1px solid var(--commander-line); }
+
+.ask-button {
+  min-height: 2.75rem;
+  border-radius: 4px;
+  padding-inline: 1rem;
+  background: var(--commander-accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ask-button:hover:enabled { background: #83320f; }
+
+.investigation-answer {
+  color: var(--commander-ink);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .incident-header { grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); }
+  .incident-heading h1 { font-size: 2.125rem; }
+}
+
+@media (min-width: 64rem) {
+  .investigation-layout { grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.25fr); }
+}

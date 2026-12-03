@@ -29,5 +29,5 @@
 ## 3. Structural & Craft Rules
 
 - Signature visual element: Live schematic **6-Service Dependency Topology Canvas** on millimeter drafting grid (`#F8F8F6`) with animated request traffic pulses, directional arrowheads, and click-to-isolate service metrics.
-- Interactive AI Commander workflow: explicit 4-stage telemetry correlation indicator, natural-language SRE triage prompts, clickable evidence trace deep-links, SQL verification handoff, and one-click mitigation lifecycle transitions.
+- AI Commander puts the active incident and status in the header, with case details, remediation and the audit timeline together. The main pane gives the question and its answer the most space, with trace evidence and SQL verification available from the analysis. Provider settings open on demand. Loading feedback follows the request lifecycle.
 - Zero AI clichés: zero pitch-black gradients, zero glassmorphism blur, zero left-edge colored stripes (`border-l-4`), zero emoji icons, zero HTTP 4xx console errors during normal UI testing.
