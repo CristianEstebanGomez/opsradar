@@ -89,9 +89,9 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await expect(page.locator('h1')).toContainText('Zero-Trust DuckDB LogQL');
     await expect(page.getByText(/row\(s\) returned/)).toBeVisible();
 
-    // Summarize DuckDB query rows with AI
+    // CI runs without provider credentials and must identify the local summary.
     await page.getByRole('button', { name: 'Summarize Result with AI' }).click();
-    await expect(page.getByText(/AI SQL Result Takeaway/i)).toBeVisible();
+    await expect(page.getByText('Local summary · AI unavailable')).toBeVisible();
     await page.waitForTimeout(250);
     await page.screenshot({ path: test.info().outputPath('logs.png'), fullPage: true });
 
