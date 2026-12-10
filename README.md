@@ -1,5 +1,7 @@
 # OpsRadar + AI Incident Commander
 
+[Open the hosted application](https://opsradar.34-175-61-238.sslip.io/) · Reviewer sign-in required.
+
 Follow a service failure through a dependency graph, find the affected traces and verify recovery.
 
 ## What to try
