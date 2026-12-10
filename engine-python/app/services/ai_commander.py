@@ -319,6 +319,7 @@ class AiCommanderService:
                             {"role": "user", "content": prompt},
                         ],
                         "max_tokens": 160,
+                        "reasoning": {"enabled": False},
                         "temperature": 0.1,
                     },
                 )
@@ -455,6 +456,7 @@ class AiCommanderService:
                             {"role": "user", "content": prompt},
                         ],
                         "max_tokens": 150,
+                        "reasoning": {"enabled": False},
                         "temperature": 0.1,
                     },
                 )

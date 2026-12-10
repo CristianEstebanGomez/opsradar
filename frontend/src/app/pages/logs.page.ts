@@ -122,7 +122,9 @@ import { ExplainLogsResponse, SqlLogQueryResponse, SqlVerifyResponse } from '../
         @if (aiSummary(); as ai) {
           <div class="bg-[#18191b] text-[#eeeeec] rounded p-3.5 text-xs space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px]">
-              <strong class="text-[#ffffff]">AI SQL Result Takeaway ({{ ai.source }})</strong>
+              <strong class="text-[#ffffff]">
+                {{ ai.source === 'deterministic_sql_summarizer' ? 'Local summary · AI unavailable' : 'AI summary · OpenRouter' }}
+              </strong>
               <button
                 type="button"
                 (click)="runNextSql(ai.next_sql)"
