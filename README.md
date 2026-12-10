@@ -1,10 +1,10 @@
 # OpsRadar + AI Incident Commander
 
-[Open the hosted application](https://opsradar.34-175-61-238.sslip.io/) · Reviewer sign-in required.
+[Open the public interface](https://opsradar.34-175-61-238.sslip.io/) · [Reviewer sign-in for live data, AI and interactive features](https://opsradar.34-175-61-238.sslip.io/_preview/login).
 
 Follow a service failure through a dependency graph, find the affected traces and verify recovery.
 
-## What to try
+## What to try after signing in
 
 Open the incident room, run a simulated database failure, inspect a trace and restore the baseline. The built-in fault scenarios generate lab telemetry. The app can also ingest spans.
 
