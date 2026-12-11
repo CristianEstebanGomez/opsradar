@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -127,7 +128,12 @@ interface ChaosOption {
         </div>
       </section>
 
-      @if (feedbackMessage()) {
+      @if (reviewAccessRequired()) {
+        <p role="status" class="rounded-lg border border-current p-3 text-sm">
+          This interface is public. Live data and interactive features require reviewer access.
+          <a class="font-semibold underline" href="/_preview/login">Sign in as reviewer</a>
+        </p>
+      } @else if (feedbackMessage()) {
         <div
           class="px-3.5 py-2.5 rounded text-xs font-mono-num border"
           [class]="
@@ -387,12 +393,20 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
     this.stopSse();
   }
 
+  readonly reviewAccessRequired = signal(false);
+
   private async loadInitial(): Promise<void> {
     try {
       const [topo, incs] = await Promise.all([this.api.getTopology(), this.api.listIncidents()]);
       this.topology.set(topo);
       this.incidents.set(incs);
-    } catch {
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 401 &&
+          err.error?.error === 'review_access_required') {
+        this.reviewAccessRequired.set(true);
+        this.stopSse();
+        return;
+      }
       this.feedbackIsError.set(true);
       this.feedbackMessage.set('Unable to fetch initial telemetry snapshot. Retrying via SSE stream...');
     }
