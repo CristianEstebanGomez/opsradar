@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { OpsApiService } from './core/ops-api.service';
 
@@ -32,6 +33,7 @@ import { OpsApiService } from './core/ops-api.service';
               >
                 <span class="font-mono-num mr-1 opacity-70">01</span> Mesh &amp; Chaos
               </a>
+            @if (api.demoToken()) {
               <a
                 routerLink="/commander"
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
@@ -39,6 +41,8 @@ import { OpsApiService } from './core/ops-api.service';
               >
                 <span class="font-mono-num mr-1 opacity-70">02</span> AI Commander
               </a>
+            }
+            @if (api.demoToken()) {
               <a
                 routerLink="/logs"
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
@@ -46,6 +50,7 @@ import { OpsApiService } from './core/ops-api.service';
               >
                 <span class="font-mono-num mr-1 opacity-70">03</span> DuckDB LogQL
               </a>
+            }
               <a
                 routerLink="/slos"
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
@@ -88,13 +93,17 @@ import { OpsApiService } from './core/ops-api.service';
               >
                 Session: {{ api.demoUsername() }}
               </button>
+            } @else if (reviewAccessRequired()) {
+              <a href="/_preview/login" class="min-h-11 inline-flex items-center text-xs font-semibold underline">
+                Reviewer sign-in
+              </a>
             } @else {
               <button
                 type="button"
                 (click)="signInDemo()"
-                class="px-3 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] transition-colors cursor-pointer whitespace-nowrap"
+                class="min-h-11 px-3 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Activate SRE Session
+                Open SRE session
               </button>
             }
           </div>
@@ -107,18 +116,22 @@ import { OpsApiService } from './core/ops-api.service';
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
             >01 Mesh &amp; Chaos</a
           >
+            @if (api.demoToken()) {
           <a
             routerLink="/commander"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
             >02 AI Commander</a
           >
+            }
+            @if (api.demoToken()) {
           <a
             routerLink="/logs"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
             >03 LogQL</a
           >
+            }
           <a
             routerLink="/slos"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
@@ -126,6 +139,9 @@ import { OpsApiService } from './core/ops-api.service';
             >04 SLOs</a
           >
         </nav>
+        @if (sessionError()) {
+          <p role="status" class="px-4 py-2 text-sm">Could not open the SRE session. Try again shortly.</p>
+        }
       </header>
 
       <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 py-5">
@@ -141,18 +157,18 @@ import { OpsApiService } from './core/ops-api.service';
     </div>
   `,
 })
-export class AppComponent implements OnInit {
+export class AppComponent {
   readonly api = inject(OpsApiService);
 
-  ngOnInit(): void {
-    void this.signInDemo();
-  }
+  readonly reviewAccessRequired = signal(false);
+  readonly sessionError = signal(false);
 
   async signInDemo(): Promise<void> {
     try {
       await this.api.ensureDemoAuth();
-    } catch {
-      // Action buttons retry authentication automatically when clicked
+    } catch (error) {
+      this.reviewAccessRequired.set(error instanceof HttpErrorResponse && [401, 403].includes(error.status));
+      this.sessionError.set(!this.reviewAccessRequired());
     }
   }
 

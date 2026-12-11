@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ApolloTestingModule } from 'apollo-angular/testing';
@@ -20,6 +20,7 @@ describe('AppComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('OpsRadar');
     expect(el.textContent).toContain('Mesh & Chaos');
-    expect(el.textContent).toContain('AI Commander');
+    expect(el.textContent).not.toContain('AI Commander');
+    TestBed.inject(HttpTestingController).expectNone('/api/v1/auth/demo-token');
   });
 });

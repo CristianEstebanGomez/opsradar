@@ -21,6 +21,9 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await expect(page.getByText('MESH: HEALTHY').first()).toBeVisible();
     await expect(page.locator('canvas').first()).toBeVisible();
 
+    await expect(page.getByRole('button', { name: 'Redis Stall' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open SRE session' }).click();
+
     // Test quick scenario pills (Redis Stall -> DB Pool Saturation)
     await page.getByRole('button', { name: 'Redis Stall' }).click();
     await expect(page.getByText(/Executed redis_latency_spike/i)).toBeVisible();

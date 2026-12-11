@@ -54,6 +54,7 @@ interface ChaosOption {
             </button>
           </div>
 
+          @if (api.demoToken()) {
           <div class="flex flex-wrap items-center gap-2">
             <select
               [(ngModel)]="selectedScenario"
@@ -94,8 +95,11 @@ interface ChaosOption {
               Export CSV
             </a>
           </div>
+          }
+
         </div>
 
+        @if (api.demoToken()) {
         <!-- Tactile Quick Fault Pills -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#e4e4e0]">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -126,6 +130,9 @@ interface ChaosOption {
             </button>
           }
         </div>
+        } @else {
+          <p class="text-sm text-[#55585e]">Live topology and incident history are public. Open an SRE session for simulations and triage.</p>
+        }
       </section>
 
       @if (reviewAccessRequired()) {
@@ -147,7 +154,7 @@ interface ChaosOption {
       } @else if ((topology()?.overall_status ?? 'HEALTHY') === 'HEALTHY') {
         <div class="bg-[#ffffff] border border-[#d0d1cc] px-4 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
           <span class="text-[#18191b]">
-            <strong class="text-[#157f56]">Nominal Cluster Baseline:</strong> All 6 microservices are operating within SLO latency budgets. Inject any chaos fault above to generate live OTel cascades and summon AI Commander.
+            <strong class="text-[#157f56]">Nominal Cluster Baseline:</strong> All 6 microservices are operating within SLO latency budgets.
           </span>
           <span class="font-mono-num text-[#55585e]">{{ openIncidents().length }} Open · {{ resolvedIncidents().length }} Archive</span>
         </div>
@@ -227,7 +234,7 @@ interface ChaosOption {
           <div class="p-3.5 space-y-3 max-h-[660px] overflow-y-auto">
             @if (openIncidents().length === 0) {
               <div class="bg-[#ecfdf5] border border-[#a7f3d0] rounded p-3 text-xs text-[#157f56]">
-                <strong>No Open Incidents.</strong> Inject a chaos scenario to create an active SEV-1/SEV-2 incident, or open any resolved case below in AI Commander to inspect historical traces and postmortems.
+                <strong>No Open Incidents.</strong>
               </div>
             }
 
@@ -259,6 +266,7 @@ interface ChaosOption {
                   <p class="text-xs text-[#3b3e45]">{{ inc.summary }}</p>
                 }
 
+                @if (api.demoToken()) {
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
@@ -278,6 +286,7 @@ interface ChaosOption {
                     </button>
                   }
                 </div>
+                }
               </div>
             }
           </div>
