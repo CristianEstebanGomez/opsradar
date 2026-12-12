@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AvailabilityMonitor {
+    private static final int SLOW_THRESHOLD_MS = 2000;
     private final JdbcTemplate db;
     private final TransactionTemplate transactions;
     private final List<Target> targets;
@@ -72,21 +73,25 @@ public class AvailabilityMonitor {
         State previous = db.query("SELECT * FROM monitor_state WHERE target_id = ? FOR UPDATE",
                 (rs, row) -> readState(rs), target.id()).stream().findFirst().orElse(null);
         int failures = check.ok() ? 0 : previous == null ? 1 : Math.min(2, previous.failures() + 1);
-        String status = check.ok() ? "UP" : failures == 2 ? "DOWN" : "CHECKING";
+        int slowChecks = check.ok() && check.durationMs() >= SLOW_THRESHOLD_MS
+                ? previous == null ? 1 : Math.min(2, previous.slowChecks() + 1) : 0;
+        String status = check.ok() ? (slowChecks == 2 ? "DEGRADED" : "UP")
+                : (failures == 2 ? "DOWN" : "CHECKING");
         String prior = previous == null ? "PENDING" : previous.status();
         var changed = status.equals(prior) ? previous.changedAt() : check.at();
         db.update("""
                 INSERT INTO monitor_state
-                    (target_id, status, consecutive_failures, checked_at, changed_at, duration_ms, result)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (target_id, status, consecutive_failures, consecutive_slow_checks, checked_at, changed_at, duration_ms, result)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (target_id) DO UPDATE SET
                     status = EXCLUDED.status, consecutive_failures = EXCLUDED.consecutive_failures,
+                    consecutive_slow_checks = EXCLUDED.consecutive_slow_checks,
                     checked_at = EXCLUDED.checked_at, changed_at = EXCLUDED.changed_at,
                     duration_ms = EXCLUDED.duration_ms, result = EXCLUDED.result
-                """, target.id(), status, failures, check.at(), changed, check.durationMs(), check.result());
+                """, target.id(), status, failures, slowChecks, check.at(), changed, check.durationMs(), check.result());
         if (!status.equals(prior) && (status.equals("DOWN") || prior.equals("DOWN"))) {
             db.update("INSERT INTO monitor_event (target_id, status, occurred_at, result) VALUES (?, ?, ?, ?)",
-                    target.id(), status, check.at(), check.result());
+                    target.id(), status.equals("DOWN") ? "DOWN" : "UP", check.at(), check.result());
         }
     }
 
@@ -106,6 +111,7 @@ public class AvailabilityMonitor {
 
     private static State readState(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new State(rs.getString("target_id"), rs.getString("status"), rs.getInt("consecutive_failures"),
+                rs.getInt("consecutive_slow_checks"),
                 rs.getObject("checked_at", OffsetDateTime.class), rs.getObject("changed_at", OffsetDateTime.class),
                 rs.getInt("duration_ms"), rs.getString("result"));
     }
@@ -127,7 +133,7 @@ public class AvailabilityMonitor {
         }
     }
 
-    public record State(String id, String status, int failures, OffsetDateTime checkedAt, OffsetDateTime changedAt,
+    public record State(String id, String status, int failures, int slowChecks, OffsetDateTime checkedAt, OffsetDateTime changedAt,
             int durationMs, String result) {}
     public record ServiceStatus(String id, String name, String url, State state) {}
     public record Event(String targetId, String status, OffsetDateTime occurredAt, String result) {}

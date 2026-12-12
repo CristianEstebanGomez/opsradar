@@ -67,29 +67,6 @@ import { OpsApiService } from './core/ops-api.service';
           </div>
 
           <div class="flex items-center gap-2.5">
-            <span
-              class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono-num font-medium border"
-              [class]="
-                api.liveMeshStatus() === 'CRITICAL'
-                  ? 'bg-[#fef2f2] text-[#c81e1e] border-[#fecaca]'
-                  : api.liveMeshStatus() === 'DEGRADED'
-                    ? 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]'
-                    : 'bg-[#ecfdf5] text-[#157f56] border-[#a7f3d0]'
-              "
-            >
-              <span
-                class="w-1.5 h-1.5 rounded-full"
-                [class]="
-                  api.liveMeshStatus() === 'CRITICAL'
-                    ? 'bg-[#c81e1e]'
-                    : api.liveMeshStatus() === 'DEGRADED'
-                      ? 'bg-[#b45309]'
-                      : 'bg-[#157f56]'
-                "
-              ></span>
-              {{ api.liveMeshStatus() }}
-            </span>
-
             @if (api.demoToken()) {
               <button
                 type="button"

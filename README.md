@@ -2,7 +2,7 @@
 
 **[Open the live app ↗](https://opsradar.34-175-61-238.sslip.io/)**
 
-OpsRadar checks three deployed portfolio APIs, shows the HTTP result and timing, and records outages and recoveries. It opens an incident after two failed checks and records recovery after a successful check.
+OpsRadar checks three deployed portfolio APIs, shows the HTTP result and timing, and records outages and recoveries. It opens an incident after two failed checks and records recovery after a successful check. Two consecutive successful responses taking at least two seconds mark a service as degraded.
 
 ## What to try
 
@@ -10,6 +10,8 @@ OpsRadar checks three deployed portfolio APIs, shows the HTTP result and timing,
 2. **Incident simulation:** open the [lab](https://opsradar.34-175-61-238.sslip.io/war-room). [Reviewer sign-in](https://opsradar.34-175-61-238.sslip.io/_preview/login) enables fault injection, traces, logs and AI.
 
 The monitor checks public API endpoints. The lab streams telemetry from a separate simulated checkout system. Deployment operators configure probe targets using `OPSRADAR_MONITOR_TARGETS` as comma-separated `id|name|url` entries. The browser has read-only access to the results and cannot submit targets or execute commands.
+
+GitHub Actions checks OpsRadar from outside the VM every 15 minutes. Two unsuccessful attempts to read fresh probe data open a GitHub issue assigned to the repository owner. A successful check closes it. GitHub may delay scheduled runs or pause them after 60 days of repository inactivity.
 
 ## How it works
 

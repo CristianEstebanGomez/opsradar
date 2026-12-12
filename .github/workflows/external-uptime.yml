@@ -1,0 +1,56 @@
+name: External uptime
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: external-uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ALERT_ASSIGNEE: ${{ github.repository_owner }}
+      ALERT_TITLE: 'OpsRadar external uptime check failed'
+    steps:
+      - name: Check production from outside the VM and update the alert
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint='https://opsradar.34-175-61-238.sslip.io/api/v1/topology?view=availability'
+          issue=$(gh api --paginate "repos/$GH_REPO/issues?state=open&per_page=100" --jq             '.[] | select(.title == "OpsRadar external uptime check failed" and .user.login == "github-actions[bot]" and .pull_request == null) | .number' | head -n 1)
+          validate_freshness() {
+            python3 -c '
+          import json, sys
+          from datetime import datetime, timezone
+          services = json.load(sys.stdin)["services"]
+          now = datetime.now(timezone.utc)
+          assert len(services) == 3, "Expected three watched services"
+          for service in services:
+              checked_at = datetime.fromisoformat(service["state"]["checkedAt"])
+              age = (now - checked_at).total_seconds()
+              assert -10 <= age <= 120, "Service checks are stale"
+          '
+          }
+          if curl --fail --silent --show-error --max-time 10 "$endpoint" | validate_freshness ||
+             { sleep 15; curl --fail --silent --show-error --max-time 10 "$endpoint" | validate_freshness; }; then
+            if [[ -n "$issue" ]]; then
+              gh issue close "$issue" --comment 'The external check can reach OpsRadar again and its probe data is fresh.'
+            fi
+            echo 'OpsRadar is reachable and all three probe timestamps are fresh.'
+          else
+            if [[ -z "$issue" ]]; then
+              gh issue create --title "$ALERT_TITLE" --assignee "$ALERT_ASSIGNEE"                 --body "Two checks from outside the VM failed to retrieve fresh probe data. [Workflow run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)."
+            fi
+            exit 1
+          fi

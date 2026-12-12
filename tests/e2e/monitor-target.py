@@ -1,10 +1,13 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from time import sleep
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Handler(BaseHTTPRequestHandler):
     status = 200
+    delay = 0
 
     def do_GET(self):
+        sleep(self.delay)
         self.send_response(self.status)
         self.end_headers()
 
@@ -12,8 +15,13 @@ class Handler(BaseHTTPRequestHandler):
         match self.path:
             case "/fail":
                 type(self).status = 503
+                type(self).delay = 0
+            case "/slow":
+                type(self).status = 200
+                type(self).delay = 2.2
             case "/recover":
                 type(self).status = 200
+                type(self).delay = 0
             case _:
                 self.send_error(404)
                 return
@@ -21,4 +29,4 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

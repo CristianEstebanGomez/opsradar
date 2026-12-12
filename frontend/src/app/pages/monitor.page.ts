@@ -10,7 +10,7 @@ interface ServiceStatus {
   name: string;
   url: string;
   state: {
-    status: 'UP' | 'CHECKING' | 'DOWN';
+    status: 'UP' | 'CHECKING' | 'DOWN' | 'DEGRADED';
     checkedAt: string;
     changedAt: string;
     durationMs: number;
@@ -31,7 +31,19 @@ interface MonitorSnapshot {
     <div class="monitor">
       <header class="monitor-header">
         <h1>Service status</h1>
-        <p>OpsRadar checks configured service endpoints and records when they fail and recover.</p>
+        @if (overview(); as status) {
+          <p class="monitor-summary">
+            <strong>{{ status.up }} of {{ status.total }} operational</strong>
+            @if (status.degraded) { <span>· {{ status.degraded }} degraded</span> }
+            @if (status.down) { <span>· {{ status.down }} down</span> }
+            @if (status.unconfirmed) { <span>· {{ status.unconfirmed }} awaiting a confirmed result</span> }
+          </p>
+          @if (status.latest) {
+            <p>Last recorded check {{ status.latest | date: 'MMM d, HH:mm:ss' }} local</p>
+          }
+        } @else {
+          <p>Availability of monitored endpoints</p>
+        }
         <a routerLink="/war-room">Explore the incident simulation</a>
       </header>
 
@@ -45,7 +57,8 @@ interface MonitorSnapshot {
             <h2 id="services-heading">Monitored services</h2>
             <div class="service-list">
               @for (service of orderedServices(); track service.id) {
-                <article class="service-row">
+                <article>
+                  <div class="service-row">
                   <div>
                     <h3>{{ service.name }}</h3>
                     <a [href]="service.url">{{ endpointPath(service.url) }}</a>
@@ -64,26 +77,24 @@ interface MonitorSnapshot {
                   } @else {
                     <span class="check-detail">Waiting for the first check</span>
                   }
-                  <button type="button" [attr.aria-expanded]="selectedId() === service.id" aria-controls="service-diagnostics"
+                  <button type="button" [attr.aria-expanded]="selectedId() === service.id" [attr.aria-controls]="selectedId() === service.id ? 'diagnostics-' + service.id : null"
                     (click)="selectService(service.id)">
                     {{ selectedId() === service.id ? 'Close details' : 'Diagnose' }}
                   </button>
+                  </div>
+                  @if (selectedId() === service.id) {
+                    <section class="diagnostics" [id]="'diagnostics-' + service.id"
+                      [attr.aria-label]="'Diagnose ' + service.name">
+                      <p>Run this read-only request from your terminal to compare the response from your network.</p>
+                      <pre aria-label="HTTP response and elapsed time"><code>{{ httpCommand(service) }}</code></pre>
+                      <button type="button" (click)="copyCommand(service)">Copy command</button>
+                      @if (copyStatus()) { <span role="status">{{ copyStatus() }}</span> }
+                    </section>
+                  }
                 </article>
               }
             </div>
           </section>
-
-          @if (selectedService(); as service) {
-            <section class="diagnostics" id="service-diagnostics" aria-labelledby="diagnostic-title">
-              <h2 id="diagnostic-title">Diagnose {{ service.name }}</h2>
-              <p>Run this read-only request from your terminal to compare the response from your network.</p>
-              <label for="diagnostic-command">HTTP response and elapsed time</label>
-              <textarea readonly id="diagnostic-command" rows="2" [value]="httpCommand(service)"></textarea>
-              <button type="button" (click)="copyCommand(service)">Copy command</button>
-              @if (copyStatus()) { <span role="status">{{ copyStatus() }}</span> }
-              <p>If only OpsRadar reports a failure, compare its check time and result with your terminal output.</p>
-            </section>
-          }
 
           <section aria-labelledby="history-heading">
             <h2 id="history-heading">Outages and recoveries</h2>
@@ -120,7 +131,17 @@ export class MonitorPageComponent {
     const services = this.snapshot()?.services ?? [];
     return [...services].sort((a, b) => Number(b.state?.status === 'DOWN') - Number(a.state?.status === 'DOWN'));
   });
-  readonly selectedService = computed(() => this.snapshot()?.services.find(service => service.id === this.selectedId()));
+  readonly overview = computed(() => {
+    const services = this.snapshot()?.services;
+    if (!services?.length) return null;
+    const statuses = services.map(service => this.displayStatus(service));
+    const up = statuses.filter(status => status === 'Operational').length;
+    const down = statuses.filter(status => status === 'Down').length;
+    const degraded = statuses.filter(status => status === 'Degraded').length;
+    const latest = Math.max(...services.map(service => Date.parse(service.state?.checkedAt ?? '') || 0));
+    return { up, down, degraded, total: services.length, latest,
+      unconfirmed: services.length - up - down - degraded };
+  });
 
   constructor() {
     timer(0, 10_000).pipe(
@@ -146,6 +167,7 @@ export class MonitorPageComponent {
     switch (service.state.status) {
       case 'UP': return 'Operational';
       case 'DOWN': return 'Down';
+      case 'DEGRADED': return 'Degraded';
       case 'CHECKING': return 'Checking again';
     }
   }
