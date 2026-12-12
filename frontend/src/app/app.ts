@@ -12,7 +12,7 @@ import { OpsApiService } from './core/ops-api.service';
       <header class="sticky top-0 z-30 bg-[#ffffff] border-b border-[#d0d1cc]">
         <div class="max-w-[1440px] mx-auto px-4 h-14 flex items-center justify-between gap-4">
           <div class="flex items-center gap-6">
-            <a routerLink="/war-room" class="flex items-center gap-2.5 shrink-0 cursor-pointer">
+            <a routerLink="/" class="flex items-center gap-2.5 shrink-0 cursor-pointer">
               <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                 <rect width="32" height="32" rx="4" fill="#18191B" />
                 <circle cx="16" cy="16" r="8" stroke="#C2501B" stroke-width="2" />
@@ -26,12 +26,17 @@ import { OpsApiService } from './core/ops-api.service';
             </a>
 
             <nav class="hidden md:flex items-center gap-1" aria-label="Primary SRE sections">
+              <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }"
+                routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
+                class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent whitespace-nowrap">
+                Status
+              </a>
               <a
                 routerLink="/war-room"
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
                 class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent hover:text-[#18191b] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Incident room
+                Simulation lab
               </a>
             @if (api.demoToken()) {
               <a
@@ -110,11 +115,16 @@ import { OpsApiService } from './core/ops-api.service';
         </div>
 
         <nav class="flex md:hidden border-t border-[#d0d1cc] bg-[#f8f8f6] overflow-x-auto" aria-label="Mobile sections">
+          <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }"
+            routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
+            class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap">
+            Status
+          </a>
           <a
             routerLink="/war-room"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
-            >Incident room</a
+            >Simulation lab</a
           >
             @if (api.demoToken()) {
           <a

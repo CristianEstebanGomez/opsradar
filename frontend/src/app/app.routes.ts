@@ -1,7 +1,11 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'war-room', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/monitor.page').then((m) => m.MonitorPageComponent),
+  },
   {
     path: 'war-room',
     loadComponent: () => import('./pages/war-room.page').then((m) => m.WarRoomPageComponent),
@@ -18,5 +22,5 @@ export const routes: Routes = [
     path: 'slos',
     loadComponent: () => import('./pages/slos.page').then((m) => m.SlosPageComponent),
   },
-  { path: '**', redirectTo: 'war-room' },
+  { path: '**', redirectTo: '' },
 ];

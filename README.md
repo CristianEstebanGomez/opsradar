@@ -1,17 +1,15 @@
 # OpsRadar + AI Incident Commander
 
-**[Open the live app ↗](https://opsradar.34-175-61-238.sslip.io/war-room)**
+**[Open the live app ↗](https://opsradar.34-175-61-238.sslip.io/)**
 
-Open the incident room without an account. [Reviewer sign-in](https://opsradar.34-175-61-238.sslip.io/_preview/login) is required for simulations, logs and AI.
-
-OpsRadar is an incident-response lab for SRE and platform teams. Follow a slow checkout through its dependencies, identify the bottleneck and check whether service health recovers.
+OpsRadar checks three deployed portfolio APIs, shows the HTTP result and timing, and records outages and recoveries. It opens an incident after two failed checks and records recovery after a successful check.
 
 ## What to try
 
-1. **Without an account:** open the service map and compare `checkout-api` with `postgres-primary`. Check their latency and error rate, then look for the affected service in the incident history.
-2. **With reviewer access:** simulate database connection pool exhaustion. Inspect the trace and logs, ask the AI to explain the evidence, then restore the baseline and check the metrics again.
+1. **Service status:** read the latest checks, open **Diagnose** on a service and copy the read-only HTTP command to compare results from your network.
+2. **Incident simulation:** open the [lab](https://opsradar.34-175-61-238.sslip.io/war-room). [Reviewer sign-in](https://opsradar.34-175-61-238.sslip.io/_preview/login) enables fault injection, traces, logs and AI.
 
-The public deployment streams telemetry from a built-in simulated checkout system. PostgreSQL stores incident history and service objectives. The reviewer can also submit a custom span through the OTLP ingestion API. The public deployment is a portfolio lab and has no connection to customer production systems.
+The monitor checks public API endpoints. The lab streams telemetry from a separate simulated checkout system. Deployment operators configure probe targets using `OPSRADAR_MONITOR_TARGETS` as comma-separated `id|name|url` entries. The browser has read-only access to the results and cannot submit targets or execute commands.
 
 ## How it works
 

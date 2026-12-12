@@ -2,3 +2,17 @@ services:
   caddy:
     ports: !override
       - "127.0.0.1:${E2E_PORT:-14200}:80"
+  backend-java:
+    environment:
+      OPSRADAR_MONITOR_TARGETS: "test-endpoint|Test endpoint|http://monitor-target:8080/"
+      OPSRADAR_MONITOR_INTERVAL_MS: "1000"
+    depends_on:
+      monitor-target:
+        condition: service_started
+  monitor-target:
+    image: python:3.12-slim
+    command: ["python", "/monitor-target.py"]
+    volumes:
+      - ./tests/e2e/monitor-target.py:/monitor-target.py:ro
+    ports:
+      - "127.0.0.1:14210:8080"

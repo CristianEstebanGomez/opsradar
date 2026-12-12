@@ -12,6 +12,8 @@ services:
     ports: !reset []
 
   backend-java:
+    environment:
+      OPSRADAR_MONITOR_TARGETS: "dataatlas|DataAtlas|https://dataatlas.34-175-61-238.sslip.io/api/v1/catalog,cryptopulse|CryptoPulse|https://cryptopulse.34-175-61-238.sslip.io/api/v1/markets,f1-race-control|F1 Race Control|https://f1-race-control.34-175-61-238.sslip.io/api/v1/sessions"
     build: !reset null
     image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}-backend-java:${IMAGE_TAG:?set IMAGE_TAG}
 

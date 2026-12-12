@@ -96,6 +96,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       OPSRADAR_ENGINE_URL: http://engine-python:8001
+      OPSRADAR_MONITOR_TARGETS: ${OPSRADAR_MONITOR_TARGETS:-}
+      OPSRADAR_MONITOR_INTERVAL_MS: ${OPSRADAR_MONITOR_INTERVAL_MS:-30000}
       OPSRADAR_JWT_SECRET: ${JWT_SECRET:-opsradar-dev-only-change-in-production-32bytes-minimum-secret}
       OPSRADAR_CORS_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
