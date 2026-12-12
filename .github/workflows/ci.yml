@@ -2,6 +2,11 @@ name: OpsRadar CI
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_live_ai:
+        description: Verify a real provider response through the deployed logs API
+        type: boolean
+        default: false
   push:
     branches: [main]
   pull_request:
@@ -191,4 +196,6 @@ jobs:
         if: vars.DEPLOY_GCP_PROJECT != ''
         uses: google-github-actions/setup-gcloud@v3
       - name: Apply the release on the production host
+        env:
+          VERIFY_LIVE_AI: ${{ inputs.verify_live_ai && 'true' || 'false' }}
         run: bash scripts/send-release.sh

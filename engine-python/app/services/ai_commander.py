@@ -386,7 +386,7 @@ class AiCommanderService:
                 f"({share}% of root {root_dur}ms) code={target.status_code} err={target.error_message}. "
                 "Give a 2-sentence SRE diagnosis and fix."
             )
-            llm = await self._call_llm_short(key, model, prompt)
+            llm, _ = await self._call_llm_short(key, model, prompt)
             if llm:
                 explanation = llm
                 source = "openrouter_byok" if is_byok else "openrouter_free"
@@ -426,24 +426,28 @@ class AiCommanderService:
         key = (req.byok_api_key or "").strip() or self.settings.openrouter_api_key.strip()
         is_byok = bool((req.byok_api_key or "").strip())
         model = (req.byok_model or "").strip() if is_byok else self.settings.openrouter_model
-        if key and (is_byok or (self._allow_server_model(model) and self._consume_demo_quota(client_ip))):
-            prompt = (
-                f"SQL: {req.sql}. Rows returned: {req.row_count}. Sample: {json.dumps(rows[:4])}. "
-                "Give a 2-sentence operational SRE takeaway."
-            )
-            llm = await self._call_llm_short(key, model, prompt)
-            if llm:
-                summary = llm
-                source = "openrouter_byok" if is_byok else "openrouter_free"
+        ai_status = "unavailable"
+        if key and (is_byok or self._allow_server_model(model)):
+            if not is_byok and not self._consume_demo_quota(client_ip):
+                ai_status = "daily_quota_exhausted"
+            else:
+                prompt = (
+                    f"SQL: {req.sql}. Rows returned: {req.row_count}. Sample: {json.dumps(rows[:4])}. "
+                    "Give a 2-sentence operational SRE takeaway."
+                )
+                llm, ai_status = await self._call_llm_short(key, model, prompt)
+                if llm:
+                    summary = llm
+                    source = "openrouter_byok" if is_byok else "openrouter_free"
         next_sql = (
             f"SELECT trace_id, service, operation, duration_ms, status_code, error_message "
             f"FROM otel_spans WHERE service = '{top_svc}' ORDER BY duration_ms DESC LIMIT 20"
             if top_svc != "cluster"
             else "SELECT service, COUNT(*) AS errs FROM structured_logs WHERE level = 'ERROR' GROUP BY service"
         )
-        return ExplainLogsResponse(source=source, summary=summary, next_sql=next_sql)
+        return ExplainLogsResponse(source=source, summary=summary, next_sql=next_sql, ai_status=ai_status)
 
-    async def _call_llm_short(self, api_key: str, model: str, prompt: str) -> str | None:
+    async def _call_llm_short(self, api_key: str, model: str, prompt: str) -> tuple[str | None, str]:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(
@@ -460,9 +464,12 @@ class AiCommanderService:
                         "temperature": 0.1,
                     },
                 )
+                if resp.status_code == 429:
+                    return None, "provider_rate_limited"
                 if resp.status_code == 200:
                     txt = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-                    return txt or None
-        except Exception:
-            return None
-        return None
+                    if txt:
+                        return txt, "answered"
+        except (httpx.HTTPError, ValueError, TypeError, IndexError, AttributeError):
+            pass
+        return None, "unavailable"

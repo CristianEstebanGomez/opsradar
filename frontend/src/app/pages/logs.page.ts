@@ -122,8 +122,14 @@ import { ExplainLogsResponse, SqlLogQueryResponse, SqlVerifyResponse } from '../
         @if (aiSummary(); as ai) {
           <div class="bg-[#18191b] text-[#eeeeec] rounded p-3.5 text-xs space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px]">
-              <strong class="text-[#ffffff]">
-                {{ ai.source === 'deterministic_sql_summarizer' ? 'Local summary · AI unavailable' : 'AI summary · OpenRouter' }}
+              <strong class="text-[#ffffff]" role="status">
+                @switch (ai.ai_status) {
+                  @case ('daily_quota_exhausted') { Local summary · Daily AI quota used. Try again after midnight UTC. }
+                  @case ('provider_rate_limited') { Local summary · AI provider rate limit reached. Try again later. }
+                  @default {
+                    {{ ai.source === 'deterministic_sql_summarizer' ? 'Local summary · AI unavailable' : 'AI summary · OpenRouter' }}
+                  }
+                }
               </strong>
               <button
                 type="button"

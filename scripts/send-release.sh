@@ -21,10 +21,12 @@ if [[ -n ${DEPLOY_GCP_PROJECT:-} ]]; then
   ssh_proxy=(-o "ProxyCommand=gcloud compute start-iap-tunnel %h %p --listen-on-stdin --project=$DEPLOY_GCP_PROJECT --zone=$DEPLOY_GCP_ZONE --quiet")
 fi
 
+verify_live_ai=${VERIFY_LIVE_AI:-false}
+[[ $verify_live_ai == true || $verify_live_ai == false ]]
 release="portfolio/$project/releases/$revision"
-tar -cf - docker-compose.yml docker-compose.prod.yml docker-compose.release.yml infra/caddy scripts/deploy-release.sh |
+tar -cf - docker-compose.yml docker-compose.prod.yml docker-compose.release.yml infra/caddy scripts/deploy-release.sh scripts/verify-live-ai.py |
   ssh -T -i "$ssh_files/key" -o BatchMode=yes -o IdentitiesOnly=yes \
     -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_files/known_hosts" \
     "${ssh_proxy[@]}" \
     "$DEPLOY_USER@$DEPLOY_HOST" \
-    "umask 077; mkdir -p '$release' && tar -xf - -C '$release' && bash '$release/scripts/deploy-release.sh' '$project' '$IMAGE_PREFIX' '$revision' '$DEPLOY_URL'"
+    "umask 077; mkdir -p '$release' && tar -xf - -C '$release' && bash '$release/scripts/deploy-release.sh' '$project' '$IMAGE_PREFIX' '$revision' '$DEPLOY_URL' '$verify_live_ai'"

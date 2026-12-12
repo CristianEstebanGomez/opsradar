@@ -1,6 +1,8 @@
 # OpsRadar + AI Incident Commander
 
-[Try the interactive portfolio](https://opsradar.34-175-61-238.sslip.io/) · [Reviewer sign-in for AI and restricted features](https://opsradar.34-175-61-238.sslip.io/_preview/login).
+**[Open the live app ↗](https://opsradar.34-175-61-238.sslip.io/war-room)**
+
+Open the incident room without an account. [Reviewer sign-in](https://opsradar.34-175-61-238.sslip.io/_preview/login) is required for simulations, logs and AI.
 
 Follow a service failure through a dependency graph, find the affected traces and verify recovery.
 

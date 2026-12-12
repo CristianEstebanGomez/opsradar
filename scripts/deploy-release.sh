@@ -79,6 +79,9 @@ if compose "$release_dir" up -d --wait --wait-timeout 240 --no-build && check_pu
   ln -sfn "$release_dir" "$root/current.next"
   mv -Tf "$root/current.next" "$root/current"
   echo "Deployed $project at $IMAGE_TAG"
+  if [[ ${5:-false} == true ]]; then
+    printf '%s\n' "$preview_token" | python3 "$release_dir/scripts/verify-live-ai.py" "$CORS_ALLOWED_ORIGINS"
+  fi
   exit 0
 fi
 

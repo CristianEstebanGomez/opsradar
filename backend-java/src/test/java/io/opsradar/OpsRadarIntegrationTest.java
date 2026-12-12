@@ -87,6 +87,7 @@ class OpsRadarIntegrationTest {
         );
         when(engineClient.explainLogs(anyString(), any(Integer.class), any(), any(), any())).thenReturn(
                 new ExplainLogsResponse(
+                        "unavailable",
                         "deterministic_sql_summarizer",
                         "Query scanned 2 rows; dominant service is `postgres-primary`.",
                         "SELECT * FROM otel_spans WHERE service = 'postgres-primary' LIMIT 20"

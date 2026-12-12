@@ -1,6 +1,8 @@
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, get_commander
 from app.services.otel_mesh import sanitize_csv_cell
 
 client = TestClient(app)
@@ -130,3 +132,41 @@ def test_sql_sandbox_adversarial_vectors_and_chaos_matrix() -> None:
         assert res.json()["target_service"] == expected_target
 
     client.post("/chaos/inject", json={"scenario": "recover_all"})
+
+@pytest.mark.parametrize(
+    ("has_local_quota", "provider_code", "expected_status"),
+    [
+        (False, 200, "daily_quota_exhausted"),
+        (True, 429, "provider_rate_limited"),
+        (True, 503, "unavailable"),
+        (True, 200, "answered"),
+    ],
+)
+def test_logs_summary_reports_ai_status(monkeypatch, has_local_quota, provider_code, expected_status):
+    commander = get_commander()
+    monkeypatch.setattr(commander.settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(commander.settings, "openrouter_model", "openrouter/free")
+    monkeypatch.setattr(commander, "_consume_demo_quota", lambda _: has_local_quota)
+
+    provider_calls = []
+
+    async def provider_post(*args, **kwargs):
+        provider_calls.append(1)
+        return httpx.Response(provider_code, json={"choices": [{"message": {"content": "Provider text."}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", provider_post)
+    response = client.post(
+        "/logs/explain",
+        json={"sql": "SELECT service FROM otel_spans LIMIT 1", "row_count": 1,
+              "sample_rows": [{"service": "checkout-api"}]},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ai_status"] == expected_status
+    assert len(provider_calls) == int(has_local_quota)
+    if expected_status == "answered":
+        assert payload["summary"] == "Provider text."
+        assert payload["source"] == "openrouter_free"
+    else:
+        assert "checkout-api" in payload["summary"]
+        assert payload["source"] == "deterministic_sql_summarizer"

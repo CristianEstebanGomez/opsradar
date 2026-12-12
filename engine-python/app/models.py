@@ -181,6 +181,7 @@ class ExplainLogsRequest(BaseModel):
 
 
 class ExplainLogsResponse(BaseModel):
+    ai_status: str = "unavailable"
     source: str
     summary: str
     next_sql: str

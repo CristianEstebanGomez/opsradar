@@ -150,6 +150,7 @@ export interface ExplainSpanResponse {
 }
 
 export interface ExplainLogsResponse {
+  ai_status?: 'answered' | 'daily_quota_exhausted' | 'provider_rate_limited' | 'unavailable';
   source: string;
   summary: string;
   next_sql: string;

@@ -141,6 +141,7 @@ public final class EngineDtos {
     ) {}
 
     public record ExplainLogsResponse(
+            @JsonProperty("ai_status") String aiStatus,
             String source,
             String summary,
             @JsonProperty("next_sql") String nextSql
