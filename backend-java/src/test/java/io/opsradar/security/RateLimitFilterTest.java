@@ -1,4 +1,4 @@
-package io.opsradar;
+package io.opsradar.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,7 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.opsradar.config.AppProperties;
 import io.opsradar.config.AppProperties.RateLimitProperties;
-import io.opsradar.security.RateLimitFilter;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -47,7 +49,8 @@ class RateLimitFilterTest {
         );
         @SuppressWarnings("unchecked")
         ObjectProvider<StringRedisTemplate> emptyRedis = (ObjectProvider<StringRedisTemplate>) org.mockito.Mockito.mock(ObjectProvider.class);
-        RateLimitFilter filter = new RateLimitFilter(props, emptyRedis);
+        RateLimitFilter filter = new RateLimitFilter(props, emptyRedis,
+                Clock.fixed(Instant.parse("2026-01-01T00:00:59Z"), ZoneOffset.UTC));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new StubController()).addFilters(filter).build();
 
         for (int i = 0; i < 5; i++) {
