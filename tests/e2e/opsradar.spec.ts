@@ -21,8 +21,13 @@ test.describe('OpsRadar Intense Full-Stack E2E & Visual Verification', () => {
     await expect(page.getByText('MESH: HEALTHY').first()).toBeVisible();
     await expect(page.locator('canvas').first()).toBeVisible();
 
+    await expect(page.getByText('Explore a simulated checkout system whose telemetry updates live.')).toBeVisible();
+    await page.getByRole('button', { name: 'Explore the service map' }).click();
+    await expect(page.getByRole('combobox', { name: 'Inspect a service' })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Inspect a service' }).selectOption('checkout-api');
+    await expect(page.locator('strong').filter({ hasText: /^checkout-api$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Redis Stall' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Open SRE session' }).click();
+    await page.getByRole('button', { name: 'Reviewer access' }).click();
 
     // Test quick scenario pills (Redis Stall -> DB Pool Saturation)
     await page.getByRole('button', { name: 'Redis Stall' }).click();

@@ -19,8 +19,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('OpsRadar');
-    expect(el.textContent).toContain('Mesh & Chaos');
-    expect(el.textContent).not.toContain('AI Commander');
+    expect(el.textContent).toContain('Incident room');
+    expect(el.textContent).not.toContain('AI triage');
     TestBed.inject(HttpTestingController).expectNone('/api/v1/auth/demo-token');
   });
 });

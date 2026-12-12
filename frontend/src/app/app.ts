@@ -31,7 +31,7 @@ import { OpsApiService } from './core/ops-api.service';
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
                 class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent hover:text-[#18191b] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span class="font-mono-num mr-1 opacity-70">01</span> Mesh &amp; Chaos
+                Incident room
               </a>
             @if (api.demoToken()) {
               <a
@@ -39,7 +39,7 @@ import { OpsApiService } from './core/ops-api.service';
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
                 class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent hover:text-[#18191b] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span class="font-mono-num mr-1 opacity-70">02</span> AI Commander
+                AI triage
               </a>
             }
             @if (api.demoToken()) {
@@ -48,7 +48,7 @@ import { OpsApiService } from './core/ops-api.service';
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
                 class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent hover:text-[#18191b] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span class="font-mono-num mr-1 opacity-70">03</span> DuckDB LogQL
+                Logs &amp; traces
               </a>
             }
               <a
@@ -56,7 +56,7 @@ import { OpsApiService } from './core/ops-api.service';
                 routerLinkActive="!text-[#c2501b] !border-[#c2501b]"
                 class="px-3 py-4 text-xs font-semibold text-[#55585e] border-b-2 border-transparent hover:text-[#18191b] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span class="font-mono-num mr-1 opacity-70">04</span> SLOs &amp; OTLP
+                Service reliability
               </a>
             </nav>
           </div>
@@ -103,7 +103,7 @@ import { OpsApiService } from './core/ops-api.service';
                 (click)="signInDemo()"
                 class="min-h-11 px-3 py-1.5 rounded text-xs font-semibold bg-[#c2501b] text-[#ffffff] hover:bg-[#a54114] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Open SRE session
+                Reviewer access
               </button>
             }
           </div>
@@ -114,14 +114,14 @@ import { OpsApiService } from './core/ops-api.service';
             routerLink="/war-room"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
-            >01 Mesh &amp; Chaos</a
+            >Incident room</a
           >
             @if (api.demoToken()) {
           <a
             routerLink="/commander"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
-            >02 AI Commander</a
+            >AI triage</a
           >
             }
             @if (api.demoToken()) {
@@ -129,14 +129,14 @@ import { OpsApiService } from './core/ops-api.service';
             routerLink="/logs"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
-            >03 LogQL</a
+            >Logs &amp; traces</a
           >
             }
           <a
             routerLink="/slos"
             routerLinkActive="!text-[#c2501b] bg-[#ffffff]"
             class="px-3 py-2.5 text-xs font-semibold text-[#55585e] whitespace-nowrap"
-            >04 SLOs</a
+            >Service reliability</a
           >
         </nav>
         @if (sessionError()) {

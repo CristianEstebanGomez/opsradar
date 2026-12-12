@@ -4,11 +4,14 @@
 
 Open the incident room without an account. [Reviewer sign-in](https://opsradar.34-175-61-238.sslip.io/_preview/login) is required for simulations, logs and AI.
 
-Follow a service failure through a dependency graph, find the affected traces and verify recovery.
+OpsRadar is an incident-response lab for SRE and platform teams. Follow a slow checkout through its dependencies, identify the bottleneck and check whether service health recovers.
 
 ## What to try
 
-Open the incident room to explore service dependencies and health indicators. Sign in as a reviewer to run a simulated database failure, inspect a trace and restore the baseline. The built-in fault scenarios generate lab telemetry.
+1. **Without an account:** open the service map and compare `checkout-api` with `postgres-primary`. Check their latency and error rate, then look for the affected service in the incident history.
+2. **With reviewer access:** simulate database connection pool exhaustion. Inspect the trace and logs, ask the AI to explain the evidence, then restore the baseline and check the metrics again.
+
+The public deployment streams telemetry from a built-in simulated checkout system. PostgreSQL stores incident history and service objectives. The reviewer can also submit a custom span through the OTLP ingestion API. The public deployment is a portfolio lab and has no connection to customer production systems.
 
 ## How it works
 

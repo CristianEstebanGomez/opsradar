@@ -5,7 +5,6 @@
   gap: 20px;
   padding: clamp(18px, 3vw, 40px);
   border: 1px solid #bec9cd;
-  border-left: 5px solid #277182;
   background: linear-gradient(110deg, #f8faf9 65%, #e1eef0);
   color: #14242e;
 }
@@ -14,7 +13,7 @@
   margin-bottom: 8px;
   font-size: clamp(2rem, 4.8vw, 4.4rem);
   font-weight: 700;
-  letter-spacing: -.055em;
+  letter-spacing: -.035em;
   line-height: 1;
 }
 
@@ -47,4 +46,46 @@
 
 @media (max-width: 640px) {
   .incident-brief { grid-template-columns: minmax(0, 1fr); }
+}
+
+.incident-brief .incident-purpose {
+  color: #14242e;
+  font-size: clamp(1.05rem, 2vw, 1.4rem);
+  font-weight: 650;
+}
+
+.incident-start {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding-inline: 14px;
+  border-radius: 4px;
+  background: #184957;
+  color: #fff;
+  font-weight: 650;
+}
+
+.incident-start:hover { background: #113540; }
+.service-map { scroll-margin-top: 8rem; }
+.service-picker {
+  display: grid;
+  gap: 4px;
+  color: #455660;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.service-picker select {
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid #687c84;
+  border-radius: 4px;
+  background: #fff;
+  color: #14242e;
+}
+
+.incident-start:focus-visible, .service-picker select:focus-visible, .service-map:focus-visible {
+  outline: 2px solid #184957;
+  outline-offset: 3px;
 }

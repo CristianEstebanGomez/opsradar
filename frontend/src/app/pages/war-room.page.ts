@@ -24,10 +24,12 @@ interface ChaosOption {
       <header class="incident-brief">
         <div>
           <h1>Incident room</h1>
-          <p>Trace a service failure through the system and verify recovery.</p>
+          <p class="incident-purpose">Find where an outage starts and which services it affects.</p>
+          <p>Explore a simulated checkout system whose telemetry updates live.</p>
+          <button class="incident-start" type="button" (click)="focusServiceMap(serviceMap)">Explore the service map</button>
         </div>
         <dl>
-          <div><dt>Open incidents</dt><dd>{{ openIncidents().length }}</dd></div>
+          <div><dt>Open incidents</dt><dd>{{ topology() ? openIncidents().length : '—' }}</dd></div>
           <div><dt>Services monitored</dt><dd>{{ topology()?.nodes?.length ?? '—' }}</dd></div>
         </dl>
       </header>
@@ -131,7 +133,10 @@ interface ChaosOption {
           }
         </div>
         } @else {
-          <p class="text-sm text-[#55585e]">Live topology and incident history are public. Open an SRE session for simulations and triage.</p>
+          <p class="text-sm text-[#55585e]">
+            You can explore the map and incident history without signing in.
+            A reviewer session lets you simulate an outage, inspect traces and ask AI for help.
+          </p>
         }
       </section>
 
@@ -151,10 +156,10 @@ interface ChaosOption {
         >
           {{ feedbackMessage() }}
         </div>
-      } @else if ((topology()?.overall_status ?? 'HEALTHY') === 'HEALTHY') {
+      } @else if (topology()?.overall_status === 'HEALTHY') {
         <div class="bg-[#ffffff] border border-[#d0d1cc] px-4 py-2.5 rounded flex flex-wrap items-center justify-between gap-2 text-xs">
           <span class="text-[#18191b]">
-            <strong class="text-[#157f56]">Nominal Cluster Baseline:</strong> All 6 microservices are operating within SLO latency budgets.
+            <strong class="text-[#157f56]">Healthy baseline.</strong> The simulated system is operating within its normal latency range.
           </span>
           <span class="font-mono-num text-[#55585e]">{{ openIncidents().length }} Open · {{ resolvedIncidents().length }} Archive</span>
         </div>
@@ -163,17 +168,24 @@ interface ChaosOption {
       <!-- Asymmetric 7/5 Engineering Grid -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <section class="xl:col-span-7 space-y-4">
-          <div class="bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
+          <div #serviceMap tabindex="-1" class="service-map bg-[#ffffff] border border-[#d0d1cc] rounded p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-semibold text-[#18191b]">
-                  Service Dependency Topology · Focus: {{ selectedService() }}
+                  Service Dependency Topology
                 </h2>
-                <p class="text-xs text-[#55585e]">Click any microservice node to inspect real-time p50/p99 latency and error budget burn</p>
+                <p class="text-xs text-[#55585e]">Follow a checkout request from the API to payments and the database.</p>
               </div>
-              <span class="text-xs font-mono-num px-2 py-0.5 rounded bg-[#e4e4e0] text-[#18191b]">
-                {{ selectedNode()?.layer?.toUpperCase() ?? 'MESH' }}
-              </span>
+              @if (topology(); as snapshot) {
+                <label class="service-picker">
+                  <span>Inspect a service</span>
+                  <select [ngModel]="selectedService()" (ngModelChange)="selectedService.set($event)">
+                    @for (node of snapshot.nodes; track node.service) {
+                      <option [value]="node.service">{{ node.service }}</option>
+                    }
+                  </select>
+                </label>
+              }
             </div>
 
             <app-topology-canvas
@@ -184,6 +196,10 @@ interface ChaosOption {
             />
 
             @if (selectedNode(); as n) {
+              <p class="text-sm text-[#455660]">
+                <strong class="text-[#18191b]">{{ n.service }}</strong> · {{ n.status }}.
+                P99 is the time within which 99% of requests finish.
+              </p>
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-mono-num pt-1">
                 <div class="bg-[#f8f8f6] border border-[#d0d1cc] rounded px-3 py-2">
                   <span class="text-[#55585e] block text-[10px]">THROUGHPUT</span>
@@ -227,14 +243,14 @@ interface ChaosOption {
         <!-- Incident Ledger (PostgreSQL) -->
         <section class="xl:col-span-5 bg-[#ffffff] border border-[#d0d1cc] rounded overflow-hidden">
           <div class="px-4 py-3 border-b border-[#d0d1cc] bg-[#e4e4e0] flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-[#18191b]">Incident Queue (PostgreSQL)</h2>
+            <h2 class="text-sm font-semibold text-[#18191b]">Incident history</h2>
             <span class="text-xs font-mono-num text-[#55585e]">{{ incidents().length }} tracked</span>
           </div>
 
           <div class="p-3.5 space-y-3 max-h-[660px] overflow-y-auto">
             @if (openIncidents().length === 0) {
               <div class="bg-[#ecfdf5] border border-[#a7f3d0] rounded p-3 text-xs text-[#157f56]">
-                <strong>No Open Incidents.</strong>
+                <strong>No open incidents.</strong> The history below shows any recorded incidents.
               </div>
             }
 
@@ -396,6 +412,11 @@ export class WarRoomPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     void this.loadInitial();
     this.startSse();
+  }
+
+  focusServiceMap(map: HTMLElement): void {
+    map.focus({ preventScroll: true });
+    map.scrollIntoView({ block: 'start' });
   }
 
   ngOnDestroy(): void {
