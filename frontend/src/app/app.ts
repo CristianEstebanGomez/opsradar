@@ -138,7 +138,7 @@ import { OpsApiService } from './core/ops-api.service';
       <footer class="bg-[#18191b] text-[#d0d1cc] py-3 px-4 text-xs">
         <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <span>OpsRadar — Distributed OpenTelemetry Mesh, DuckDB SQL Sandbox &amp; AI Incident Commander</span>
-          <span class="font-mono-num text-[#e4e4e0]">Spring Boot 3.5 · FastAPI · PostgreSQL 16 · Redis 7</span>
+          <span class="font-mono-num text-[#e4e4e0]">Spring Boot 4.1 · FastAPI · PostgreSQL 16 · Redis 7</span>
         </div>
       </footer>
     </div>
