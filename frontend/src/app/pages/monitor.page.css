@@ -46,3 +46,29 @@ button:hover { background: #e7f0ef; }
 @media (max-width: 660px) {
   .service-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+.monitor-header { display:grid; grid-template-columns: 1fr minmax(240px, 33%); gap:24px; align-items:center; background:#172629; color:white; border:0 }
+.monitor-header p { color:#d5dfdf }
+.monitor-summary strong { color:white }
+.monitor-header aside { border-left:1px solid #627578; padding-left:22px; font-size:.9rem }
+.monitor-header aside strong { display:block; margin-bottom:4px; color:#ffc196 }
+.monitor-header a { color:white; margin:0 }
+.monitor-header a:focus-visible { outline-color:white }
+.guide { font-size:.87rem; margin-bottom:12px }
+.readings { display:grid; grid-template-columns:2fr 1fr 1fr; gap:16px; margin-top:12px; padding-top:10px; border-top:1px dashed #cbd6d6; font-variant-numeric:tabular-nums }
+.readings small { display:block; color:#43545a; font-size:.8rem }
+.readings b { display:block; font-size:1.35rem; letter-spacing:-.02em }
+.plot { display:flex; gap:3px; align-items:end; height:30px; margin-top:4px; background:linear-gradient(transparent 48%,#e1e9e9 49% 51%,transparent 52%); border-bottom:1px solid #cad6d6 }
+.plot i { background:#177353; width:3%; min-height:3px }
+.plot .slow { background:#ad530d }
+.plot .failed { background:#b82020 }
+.history strong::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:12px; background:#177353 }
+.history .outage strong::before { background:#b82020; border-radius:0 }
+@media(max-width:760px){
+  .monitor-header { grid-template-columns:1fr; gap:12px }
+  .monitor-header aside { border:0; border-top:1px solid #627578; padding:6px 0 0 }
+  .monitor-header aside strong,.monitor-header aside p { display:none }
+  .service-row,.readings { grid-template-columns:minmax(0,1fr) auto; gap:10px }
+  .readings>div:first-child { grid-column:1/-1 }
+  .readings small { font-size:.76rem }
+}

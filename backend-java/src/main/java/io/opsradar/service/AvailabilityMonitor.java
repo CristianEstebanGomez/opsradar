@@ -70,6 +70,18 @@ public class AvailabilityMonitor {
     }
 
     private void record(Target target, Check check) {
+        db.update("""
+                INSERT INTO monitor_daily (target_id, day, attempts, successes) VALUES (?, ?, 1, ?)
+                ON CONFLICT (target_id, day) DO UPDATE SET
+                    attempts = monitor_daily.attempts + 1,
+                    successes = monitor_daily.successes + EXCLUDED.successes
+                """, target.id(), check.at().toLocalDate(), check.ok() ? 1 : 0);
+        db.update("DELETE FROM monitor_daily WHERE target_id = ? AND day < ?",
+                target.id(), check.at().toLocalDate().minusDays(29));
+        db.update("INSERT INTO monitor_sample VALUES (?, ?, ?, ?)",
+                target.id(), check.at(), check.durationMs(), check.ok());
+        db.update("DELETE FROM monitor_sample WHERE target_id = ? AND checked_at < ?",
+                target.id(), check.at().minusMinutes(30));
         State previous = db.query("SELECT * FROM monitor_state WHERE target_id = ? FOR UPDATE",
                 (rs, row) -> readState(rs), target.id()).stream().findFirst().orElse(null);
         int failures = check.ok() ? 0 : previous == null ? 1 : Math.min(2, previous.failures() + 1);
@@ -99,7 +111,7 @@ public class AvailabilityMonitor {
         Map<String, State> states = db.query("SELECT * FROM monitor_state", (rs, row) -> readState(rs))
                 .stream().collect(Collectors.toMap(State::id, Function.identity()));
         List<ServiceStatus> services = targets.stream().map(target ->
-                new ServiceStatus(target.id(), target.name(), target.url().toString(), states.get(target.id()))).toList();
+                new ServiceStatus(target.id(), target.name(), target.url().toString(), states.get(target.id()), history(target.id()))).toList();
         List<Event> events = db.query("""
                 SELECT target_id, status, occurred_at, result FROM monitor_event ORDER BY id DESC LIMIT 100
                 """, (rs, row) -> new Event(rs.getString(1), rs.getString(2),
@@ -135,7 +147,25 @@ public class AvailabilityMonitor {
 
     public record State(String id, String status, int failures, int slowChecks, OffsetDateTime checkedAt, OffsetDateTime changedAt,
             int durationMs, String result) {}
-    public record ServiceStatus(String id, String name, String url, State state) {}
+    public record ServiceStatus(String id, String name, String url, State state, History history) {}
+    public record Sample(OffsetDateTime at, int ms, boolean ok) {}
+    public record History(int weekChecks, int weekSuccess, int monthChecks, int monthSuccess, List<Sample> samples) {}
+
+    private History history(String id) {
+        var samples = db.query("""
+                SELECT checked_at, elapsed_ms, ok FROM monitor_sample
+                WHERE target_id = ? AND checked_at >= now() - interval '30 minutes'
+                ORDER BY checked_at DESC LIMIT 30
+                """, (rs, row) -> new Sample(rs.getObject(1, OffsetDateTime.class),
+                        rs.getInt(2), rs.getBoolean(3)), id);
+        return db.queryForObject("""
+                SELECT sum(attempts) FILTER (WHERE day >= ?), sum(successes) FILTER (WHERE day >= ?),
+                       sum(attempts), sum(successes) FROM monitor_daily WHERE target_id = ? AND day >= ?
+                """, (rs, row) -> new History(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
+                        samples.reversed()), java.time.LocalDate.now(ZoneOffset.UTC).minusDays(6),
+                java.time.LocalDate.now(ZoneOffset.UTC).minusDays(6), id,
+                java.time.LocalDate.now(ZoneOffset.UTC).minusDays(29));
+    }
     public record Event(String targetId, String status, OffsetDateTime occurredAt, String result) {}
     public record Snapshot(List<ServiceStatus> services, List<Event> events) {}
 }

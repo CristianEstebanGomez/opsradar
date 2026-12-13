@@ -8,6 +8,8 @@ test('a failed HTTP probe opens an outage and a successful probe records recover
   await page.goto('/');
   const service = page.getByRole('article').filter({ hasText: 'Test endpoint' });
   await expect(service.getByText('Operational')).toBeVisible({ timeout: 15_000 });
+  await expect(service.getByText('100%').first()).toBeVisible();
+  await expect(service.locator('.plot i').first()).toBeVisible();
   await service.getByRole('button', { name: 'Diagnose' }).click();
   await expect(service.getByLabel('HTTP response and elapsed time')).toHaveText(/curl.*monitor-target:8080/);
 
@@ -24,5 +26,6 @@ test('a failed HTTP probe opens an outage and a successful probe records recover
     expect((await request.post(target + '/recover')).ok()).toBeTruthy();
   }
   await expect(service.getByText('Operational')).toBeVisible({ timeout: 15_000 });
+  await expect(service.locator('.plot .failed').first()).toBeVisible();
   await expect(page.getByText('Test endpoint recovered')).toBeVisible();
 });

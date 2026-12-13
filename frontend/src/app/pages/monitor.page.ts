@@ -9,6 +9,10 @@ interface ServiceStatus {
   id: string;
   name: string;
   url: string;
+  history?: {
+    weekChecks: number; weekSuccess: number; monthChecks: number; monthSuccess: number;
+    samples: { at: string; ms: number; ok: boolean }[];
+  };
   state: {
     status: 'UP' | 'CHECKING' | 'DOWN' | 'DEGRADED';
     checkedAt: string;
@@ -30,6 +34,7 @@ interface MonitorSnapshot {
   template: `
     <div class="monitor">
       <header class="monitor-header">
+        <div>
         <h1>Service status</h1>
         @if (overview(); as status) {
           <p class="monitor-summary">
@@ -44,7 +49,12 @@ interface MonitorSnapshot {
         } @else {
           <p>Availability of monitored endpoints</p>
         }
-        <a routerLink="/war-room">Explore the incident simulation</a>
+        </div>
+        <aside>
+          <strong>Incident simulation</strong>
+          <p>Investigate a simulated checkout failure in a separate lab.</p>
+          <a routerLink="/war-room">Explore the incident simulation</a>
+        </aside>
       </header>
 
       @if (unavailable()) {
@@ -55,6 +65,7 @@ interface MonitorSnapshot {
         @if (data.services.length) {
           <section aria-labelledby="services-heading">
             <h2 id="services-heading">Monitored services</h2>
+            <p class="guide">Response times for up to 30 recent checks, oldest first. Success rates count recorded checks only, including today (UTC).</p>
             <div class="service-list">
               @for (service of orderedServices(); track service.id) {
                 <article>
@@ -82,6 +93,22 @@ interface MonitorSnapshot {
                     {{ selectedId() === service.id ? 'Close details' : 'Diagnose' }}
                   </button>
                   </div>
+                  @if (service.history; as h) {
+                    <div class="readings">
+                      <div>
+                        <small>Response time · {{ h.samples.length }} checks</small>
+                        <div class="plot" role="img" [attr.aria-label]="'Recent response times, peak ' + peak(h.samples) + ' ms'">
+                          @for (sample of h.samples; track sample.at) {
+                            <i [class.failed]="!sample.ok" [class.slow]="sample.ok && sample.ms >= 2000"
+                              [style.height.%]="100 * sample.ms / peak(h.samples)"
+                              [attr.title]="(sample.at | date:'HH:mm:ss') + ' · ' + sample.ms + ' ms · ' + (sample.ok ? 'Success' : 'Failed')"></i>
+                          }
+                        </div>
+                      </div>
+                      <div><small>7 days · {{ h.weekChecks }} checks</small><b>{{ rate(h.weekSuccess, h.weekChecks) }}</b></div>
+                      <div><small>30 days · {{ h.monthChecks }} checks</small><b>{{ rate(h.monthSuccess, h.monthChecks) }}</b></div>
+                    </div>
+                  }
                   @if (selectedId() === service.id) {
                     <section class="diagnostics" [id]="'diagnostics-' + service.id"
                       [attr.aria-label]="'Diagnose ' + service.name">
@@ -101,7 +128,7 @@ interface MonitorSnapshot {
             @if (data.events.length) {
               <ul class="history">
                 @for (event of data.events; track $index) {
-                  <li>
+                  <li [class.outage]="event.status === 'DOWN'">
                     <strong>{{ serviceName(event.targetId) }} {{ event.status === 'DOWN' ? 'went down' : 'recovered' }}</strong>
                     <span>{{ event.result }} · {{ event.occurredAt | date: 'MMM d, HH:mm:ss' }} local</span>
                   </li>
@@ -154,6 +181,16 @@ export class MonitorPageComponent {
       this.unavailable.set(snapshot === null);
       if (snapshot) this.snapshot.set(snapshot);
     });
+  }
+
+  peak(samples: {ms: number}[]): number {
+    return Math.max(1, ...samples.map(sample => sample.ms));
+  }
+
+  rate(successes: number, checks: number): string {
+    if (!checks) return 'Pending';
+    if (successes === checks) return '100%';
+    return Math.min(99.99, successes * 100 / checks).toFixed(2) + '%';
   }
 
   selectService(id: string): void {
